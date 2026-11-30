@@ -67,7 +67,7 @@ class Budget:
     """Resource limits shared by all systems in a matched comparison."""
 
     max_retries: int = 3
-    max_model_calls: int = 8
+    max_model_calls: int = 32
     max_total_input_tokens: int = 32_000
     sql_timeout_s: float = 30.0
     max_result_rows: int = 100_000

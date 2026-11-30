@@ -1,0 +1,246 @@
+// ==========================================================================
+// Tuple Relational Calculus (TRC) — Formal Grammar
+// ==========================================================================
+// Language   : Lark EBNF  (LALR(1) mode)
+// Purpose    : Front-end for a Python compiler that translates TRC queries
+//              into SQL views (CREATE VIEW ... AS SELECT ...).
+// ==========================================================================
+//
+// OPERATOR PRECEDENCE (lowest to highest)
+// --------------------------------------------------------------------------
+//   Level  |  Operators                 | Assoc  | Category
+//   -------+----------------------------+--------+--------------------------
+//     1    |  ->                        | right  | Implication
+//     2    |  OR                        | left   | Disjunction
+//     3    |  AND                       | left   | Conjunction
+//     4    |  NOT                       | right  | Negation
+//     5    |  EXISTS  FORALL            | --     | Quantifiers
+//     6    |  =  !=  <>  <  >  <=  >=   | --     | Comparison
+//     7    |  +  -                      | left   | Addition/Subtraction
+//     8    |  *  /                      | left   | Multiplication/Division
+//
+// Each level also accepts the symbolic Unicode forms shown in the terminal
+// definitions below (e.g., -> for implication, OR for disjunction, etc.).
+// ==========================================================================
+// EXAMPLE QUERIES
+// ==========================================================================
+//
+// 1. All employees:
+//      { t | Employee(t) }
+//
+// 2. Employees with salary > 50 000:
+//      { t | Employee(t) AND t.salary > 50000 }
+//
+// 3. Employees in the Sales department:
+//      { t | Employee(t)
+//            AND EXISTS s (Department(s) AND s.dept_name = "Sales"
+//                              AND s.dept_id = t.dept_id) }
+//
+// 4. Employees with no dependents:
+//      { t | Employee(t)
+//            AND NOT EXISTS d (Dependent(d) AND d.emp_id = t.emp_id) }
+//
+// 5. Every department has at least one employee:
+//      { d | Department(d) AND
+//            FORALL e (Employee(e) ->
+//                EXISTS x (Employee(x) AND x.dept_id = d.dept_id)) }
+//
+// ==========================================================================
+// GRAMMAR
+// ==========================================================================
+
+// ==========================================================================
+// TERMINALS  (tokens)
+// ==========================================================================
+
+// ---- Logical operators ----------------------------------------------------
+
+IMPLIES.1:     "->" | "\u2192"       // ->  or  →
+DISJUNCTION.2: "OR"i | "\u2228"      // OR  or  ∨
+CONJUNCTION.3: "AND"i | "\u2227"     // AND or  ∧
+NEGATION.4:    "NOT"i | "\u00ac"     // NOT or  ¬
+
+// ---- Quantifiers ---------------------------------------------------------
+
+EXISTS.5: "EXISTS"i | "\u2203"       // EXISTS or  ∃
+FORALL.5: "FORALL"i | "\u2200"      // FORALL or  ∀
+
+// ---- Comparison operators -------------------------------------------------
+
+EQ:   "="
+NEQ:  "!=" | "<>" | "\u2260"        // !=  or  <>  or  ≠
+LT:   "<"
+GT:   ">"
+LE:   "<=" | "\u2264"               // <=  or  ≤
+GE:   ">=" | "\u2265"              // >=  or  ≥
+
+// ---- Arithmetic operators -------------------------------------------------
+
+PLUS:  "+"
+MINUS: "-"
+TIMES: "*"
+DIVIDE:"/"
+
+// ---- Boolean constants ----------------------------------------------------
+
+TRUE:  "TRUE"i
+FALSE: "FALSE"i
+
+// ---- Null constant --------------------------------------------------------
+
+NULL:  "NULL"i
+
+// ---- Identifiers and literals ---------------------------------------------
+
+IDENTIFIER: /[a-zA-Z_][a-zA-Z0-9_]*/
+INTEGER:    /[0-9]+/
+FLOAT:      /[0-9]+\.[0-9]+/
+STRING:     /"[^"\\]*(?:\\.[^"\\]*)*"/ | /'[^'\\]*(?:\\.[^'\\]*)*'/
+
+// ---- Punctuation ----------------------------------------------------------
+
+LPAR:   "("
+RPAR:   ")"
+LBRACE: "{"
+RBRACE: "}"
+PIPE:   "|"
+DOT:    "."
+COMMA:  ","
+DBLCOLON: "::"
+
+
+// ==========================================================================
+// IGNORED  (whitespace and comments)
+// ==========================================================================
+
+%import common.WS
+%ignore WS
+%ignore /\/\/[^\n]*/            // Single-line comments (// ...)
+%ignore /#[^\n]*/               // Single-line comments (# ...)
+%ignore /\/\*[\s\S]*?\*\//     // Multi-line  comments (/* ... */)
+
+// ==========================================================================
+// PRODUCTION RULES
+// ==========================================================================
+
+// ---- Top-level query ------------------------------------------------------
+// ---- Top-level query ------------------------------------------------------
+//
+//   { tuple_var | formula }
+//   { v.col | formula }
+//   { v.col1, v.col2 | formula }
+//   { alias = v.col | formula }
+//   { alias = d.col | formula }
+//   { v.col, alias = v.src, other = d.src | formula }
+//
+query: LBRACE projection PIPE formula RBRACE
+
+projection: tuple_var
+          | projection_item ("," projection_item)*
+
+projection_item: tuple_var DOT IDENTIFIER              // v.col  (simple)
+               | IDENTIFIER EQ IDENTIFIER DOT IDENTIFIER // alias = var.col (rename, bare output)
+// ---- Formula  (ordered by precedence, lowest first) -----------------------
+//
+// formula          → implication
+// implication      → disjunction ( "->" implication )?
+// disjunction      → conjunction ( OR conjunction )*
+// conjunction      → negation ( AND negation )*
+// negation         → NOT negation | quantified | atom
+// quantified       → quantifier tuple_var "(" formula ")"
+// quantifier       → EXISTS | FORALL
+// atom             → relation_atom | comparison | "(" formula ")" | boolean
+//
+
+formula: implication
+
+implication: disjunction
+           | disjunction IMPLIES implication
+
+disjunction: conjunction
+           | disjunction DISJUNCTION conjunction
+
+conjunction: negation
+           | conjunction CONJUNCTION negation
+
+negation: NEGATION negation
+        | quantified
+        | atom
+
+// ---- Quantified formula --------------------------------------------------
+//
+//   EXISTS t ( formula )
+//   FORALL t ( formula )
+//
+quantified: quantifier tuple_var LPAR formula RPAR
+
+quantifier: EXISTS
+          | FORALL
+
+// ---- Atomic formula ------------------------------------------------------
+//
+//   R(t)         — relation membership (t is a tuple of R)
+//   expr op expr — comparison
+//   ( formula )  — parenthesised sub-formula
+//   TRUE / FALSE — boolean constant
+//
+atom: relation_atom
+    | comparison
+    | LPAR formula RPAR
+    | boolean
+
+relation_atom: qualified_name LPAR tuple_var RPAR
+
+qualified_name: IDENTIFIER (DBLCOLON IDENTIFIER)*
+
+// ---- Comparison -----------------------------------------------------------
+//
+//   expr  comp_op  expr
+//
+comparison: expr comp_op expr
+
+comp_op: EQ | NEQ | LT | GT | LE | GE
+
+
+// ---- Expression  (arithmetic) ---------------------------------------------
+//
+// Standard expression hierarchy for attribute references, constants,
+// and arithmetic.  Left-recursive productions ensure LALR(1) compatibility
+// and correct left-associativity for +, -, *, /.
+//
+expr: term
+    | expr PLUS term
+    | expr MINUS term
+
+term: factor
+    | term TIMES factor
+    | term DIVIDE factor
+
+factor: attribute_ref
+      | constant
+      | LPAR expr RPAR
+
+// ---- Attribute reference -------------------------------------------------
+//
+//   tuple_var . attribute_name
+//
+attribute_ref: tuple_var DOT IDENTIFIER
+
+// ---- Constant ------------------------------------------------------------
+//
+constant: INTEGER
+        | FLOAT
+        | STRING
+        | NULL
+
+// ---- Boolean constant ----------------------------------------------------
+//
+boolean: TRUE
+       | FALSE
+
+// ---- Tuple variable ------------------------------------------------------
+//
+// A tuple variable is an identifier that ranges over the tuples of a
+// relation.  In a query { t | formula }, 't' is the free tuple variable.
+//
+tuple_var: IDENTIFIER
