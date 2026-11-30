@@ -115,6 +115,8 @@ def _parse_args() -> argparse.Namespace:
     parser.add_argument("--seed", type=int)
     parser.add_argument("--sql-timeout", type=float, default=Budget.sql_timeout_s)
     parser.add_argument("--max-retries", type=int, default=Budget.max_retries)
+    parser.add_argument("--max-model-calls", type=int, default=Budget.max_model_calls,
+                        help="total LLM calls allowed (two-agent needs more than single-agent; default=8, recommend 20+)")
     parser.add_argument("--keep-distinct", action="store_true",
                         help="Spider 1 only: stricter scoring that keeps DISTINCT (official default strips it)")
     parser.add_argument("--resume", action="store_true", help="skip questions already in runs.jsonl")
@@ -157,7 +159,8 @@ def main() -> None:
     system = _build_system(args, evaluator)
     stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
     run_id = args.run_id or f"{system.name}_{args.benchmark}_{stamp}"
-    budget = Budget(max_retries=args.max_retries, sql_timeout_s=args.sql_timeout)
+    budget = Budget(max_retries=args.max_retries, max_model_calls=args.max_model_calls,
+                    sql_timeout_s=args.sql_timeout)
     config = RunConfig(
         run_id=run_id, system_name=system.name, benchmark=args.benchmark,
         manifest=str(manifest_path), budget=budget,
