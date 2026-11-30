@@ -1,0 +1,15 @@
+{
+  "total_questions": 1034,
+  "supported_questions": 695,
+  "unsupported_questions": 339,
+  "coverage": 0.6721470019342359,
+  "execution_success": 684,
+  "execution_success_rate": 0.6615087040618955,
+  "execution_correct": 39,
+  "execution_accuracy_overall": 0.037717601547388784,
+  "execution_accuracy_supported": 0.05611510791366906,
+  "missing_database": 0,
+  "missing_schema": 0,
+  "training_examples": 8659,
+  "development_examples": 1034
+}
