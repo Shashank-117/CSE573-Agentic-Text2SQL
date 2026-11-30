@@ -368,3 +368,94 @@ python scripts/run_eval.py --system single_agent --benchmark spider2_lite
 ```
 
 Any OpenAI-compatible server works: `--llm-base-url http://host:port/v1 --llm-model <name>`.
+### Two-agent LLM system (`src/text2sql_agents`, `src/text2sql_compiler`)
+
+Qwen2.5-Coder-7B-Instruct drives a two-phase pipeline:
+
+1. **Primary agent** — given the question, generates SQL over an idealized/declared schema
+   (table names and columns the agent wishes existed), along with a list of declared
+   relations.
+2. **View-creation subagent** — for each declared relation, produces a **Tuple Relational
+   Calculus (TRC)** expression that maps it to the real database schema. The
+   [`text2sql_compiler`](src/text2sql_compiler) compiles the TRC into a SQLite `VIEW`.
+3. The primary SQL is then executed over the compiled views (read-only, timed out at 30 s).
+   Failed views → `compile_error`; failed SQL → `execution_error`; mismatched results → wrong.
+
+Prompts are versioned; every LLM call, token count, latency and peak GPU memory is logged
+per question.
+
+```bash
+# Same LLM server setup as the single agent
+bash scripts/llm/setup_llama_server.sh     # once: llama.cpp (CUDA) + pinned Q4_K_M GGUF
+bash scripts/llm/start_llama_server.sh     # serves http://127.0.0.1:8080/v1
+bash scripts/llm/stop_llama_server.sh      # frees the GPU when done
+
+# Full evaluation run on Spider 1 dev
+python scripts/run_eval.py --system-module text2sql_agents:build --benchmark spider1
+
+# Quick check on 50 questions
+python scripts/run_eval.py --system-module text2sql_agents:build \
+    --benchmark spider1 --sample 50 --sample-seed 0 --run-id two_agent_s50
+
+# Spider 2.0-Lite local
+python scripts/run_eval.py --system-module text2sql_agents:build --benchmark spider2_lite
+```
+
+Any OpenAI-compatible server works: `--llm-base-url http://host:port/v1 --llm-model <name>`.
+
+Interactive conversational testing (no GPU needed with `--offline`):
+```bash
+python scripts/chat_two_agent.py --llm-base-url http://host:port/v1
+```
+
+See [`docs/TWO_AGENT_INTEGRATION.md`](docs/TWO_AGENT_INTEGRATION.md) for the full integration
+guide, adapter pattern and fairness constraints.
+
+**Final Spider 1 dev results (1,034 questions):**
+
+| Metric | Result |
+|---|---:|
+| Dev Questions | 1,034 |
+| Coverage | 100% |
+| Execution Success Rate | 51.55% |
+| Execution Correct | 413 |
+| **Overall Execution Accuracy** | **39.94%** |
+| Execution Accuracy (within budget) | 38.78% |
+| Model Calls | 4,492 |
+| Retries | 3,517 |
+| Mean Wall Time / Question | 8.40 s |
+| Total Input Tokens | 7,892,872 |
+| Total Output Tokens | 292,932 |
+
+**Results by difficulty (Spider 1 official categories):**
+
+| Difficulty | Questions | Correct | Accuracy |
+|---|---|---:|
+| Easy | 248 | 125 | 50.40% |
+| Medium | 446 | 193 | 43.27% |
+| Hard | 174 | 61 | 35.06% |
+| Extra | 166 | 34 | 20.48% |
+
+**Error breakdown:**
+
+| Error Type | Count |
+|---:|
+| Compile Errors | 423 |
+| Execution Errors | 12 |
+| Parse Errors | 7 |
+| System Errors | 59 |
+| Timeouts | 0 |
+
+Raw results and per-question details are in
+[`EVALUATIONS/two_agent_spider1_dev/`](EVALUATIONS/two_agent_spider1_dev/).
+
+**Comparison with the classical baseline:**
+
+| System | Execution Accuracy |
+|---:|
+| Classical Baseline (supported) | 5.61% |
+| Classical Baseline (overall) | 3.77% |
+| **Two-Agent System** | **39.94%** |
+
+The two-agent system achieves a ~10× improvement in overall execution accuracy over the
+classical baseline, while maintaining 100% coverage (vs. 67% for the classical baseline).
