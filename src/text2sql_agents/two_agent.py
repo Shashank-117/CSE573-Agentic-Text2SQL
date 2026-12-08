@@ -10,6 +10,7 @@ import sqlite3
 import time
 from pathlib import Path
 from dataclasses import asdict, dataclass, field
+from functools import lru_cache
 from typing import Any, Callable
 
 from lark import Token, Tree
@@ -29,6 +30,7 @@ from .prompts import (TWO_AGENT_PROMPT_VERSION, SQLITE_META_NOTE,
                       PRIMARY_REPAIR_USER,
                       VIEW_AGENT_SYSTEM, VIEW_REPAIR_SYSTEM, VIEW_REPAIR_USER)
 from .repair_feedback import SchemaIndex, explain_error
+from text2sql_data.schema import extract_sqlite_schema
 
 PRIMARY_RE = re.compile(
     r"INTENT:\s*(.*?)\s*SQL:\s*(?:```\w*\s*)?(.*?)(?:```\s*)?"
@@ -146,6 +148,280 @@ def _all_relation_tables(t):
         for c in t.children:
             names.extend(_all_relation_tables(c))
     return names
+def _collect_relation_atoms(node):
+    """Collect all (table_name, var_name) pairs from relation_atom nodes anywhere in the tree.
+    
+    Unlike _find_relation_node, this descends into quantified (EXISTS/FORALL) scopes
+    because body-column validation needs the complete picture.
+    """
+    atoms = []
+    if isinstance(node, Tree):
+        if node.data == "relation_atom":
+            qname = node.children[0]
+            parts = [c.value for c in qname.children if isinstance(c, Token) and c.type != "DBLCOLON"]
+            table_name = parts[0] if parts else "?"
+            var_name = node.children[2].children[0].value
+            atoms.append((table_name, var_name))
+        for child in node.children:
+            if isinstance(child, (Tree, Token)):
+                atoms.extend(_collect_relation_atoms(child))
+    return atoms
+
+
+def _collect_top_level_relation_atoms(node):
+    """Collect all (table_name, var_name) pairs from top-level relation_atom nodes.
+
+    Unlike _collect_relation_atoms, this does NOT descend into quantified
+    (EXISTS/FORALL) scopes — it only collects bare range atoms at the top
+    level of the formula body (i.e., those that would be the free variable
+    or are incorrectly placed without a quantifier).
+    """
+    atoms = []
+    if isinstance(node, Tree):
+        if node.data == "relation_atom":
+            qname = node.children[0]
+            parts = [c.value for c in qname.children if isinstance(c, Token) and c.type != "DBLCOLON"]
+            table_name = parts[0] if parts else "?"
+            var_name = node.children[2].children[0].value
+            atoms.append((table_name, var_name))
+        elif node.data == "quantified":
+            # Stop: don't descend into EXISTS/FORALL scopes
+            return atoms
+        for child in node.children:
+            if isinstance(child, (Tree, Token)):
+                atoms.extend(_collect_top_level_relation_atoms(child))
+    return atoms
+
+
+
+
+
+def _collect_attribute_refs(node):
+    """Collect all (var_name, col_name) pairs from attribute_ref nodes anywhere in the tree.
+    
+    Descends into all scopes (including EXISTS/FORALL) since the body validation
+    must check every column reference in the TRC formula.
+    """
+    refs = []
+    if isinstance(node, Tree):
+        if node.data == "attribute_ref":
+            var = node.children[0].children[0].value
+            col = node.children[2].value
+            refs.append((var, col))
+        for child in node.children:
+            if isinstance(child, (Tree, Token)):
+                refs.extend(_collect_attribute_refs(child))
+    return refs
+
+
+
+@lru_cache(maxsize=32)
+def _build_fk_map(db_path: str) -> tuple[dict[str, tuple[tuple[str, str, str], ...]], dict[str, tuple[tuple[str, str, str], ...]]]:
+    """Build forward and reverse FK lookup maps from the database schema (cached).
+
+    Returns (fk_map, rev_fk_map):
+      fk_map[table] = ((fk_column, ref_table, ref_column), ...)
+      rev_fk_map[table] = ((ref_column, fk_table, fk_column), ...)
+    """
+    schema = extract_sqlite_schema(db_path)
+    fk_map: dict[str, list[tuple[str, str, str]]] = {}
+    rev_fk_map: dict[str, list[tuple[str, str, str]]] = {}
+    for table in schema["tables"]:
+        name = table["name"]
+        pairs: list[tuple[str, str, str]] = []
+        for fk in table.get("foreign_keys", []):
+            pairs.append((fk["column"], fk["references_table"], fk["references_column"]))
+        if pairs:
+            fk_map[name] = pairs
+        for fk in table.get("foreign_keys", []):
+            ref_table = fk["references_table"]
+            rev_fk_map.setdefault(ref_table, []).append(
+                (fk["references_column"], name, fk["column"])
+            )
+    # Convert to immutable tuples for caching safety
+    return (
+        {k: tuple(v) for k, v in fk_map.items()},
+        {k: tuple(v) for k, v in rev_fk_map.items()},
+    )
+
+def _render_fk_graph(db_path: str) -> str:
+    """Build a graph-like FK relationship text for the view agent prompt.
+
+    Produces a single list of bidirectional edges (↔).  Every declared FK
+    becomes one edge.  Additionally, when two tables both reference the same
+    column in a third table, an edge is added between those two tables.
+    Returns an empty string when there are no relationships.
+    """
+    fk_map, rev_fk_map = _build_fk_map(db_path)
+    if not fk_map and not rev_fk_map:
+        return ""
+
+    edges: set[tuple[str, str, str, str]] = set()
+
+    # Step 1: each declared FK becomes one bidirectional edge
+    for table in fk_map:
+        for fk_col, ref_table, ref_col in fk_map[table]:
+            a = (table, fk_col)
+            b = (ref_table, ref_col)
+            if a <= b:
+                edges.add((table, fk_col, ref_table, ref_col))
+            else:
+                edges.add((ref_table, ref_col, table, fk_col))
+
+    # Step 2: shared-reference edges — two tables both FK to the same target column
+    for ref_table, ref_list in rev_fk_map.items():
+        # Group referencing (fk_table, fk_col) pairs by the target column
+        by_col: dict[str, list[tuple[str, str]]] = {}
+        for ref_col, fk_table, fk_col in ref_list:
+            by_col.setdefault(ref_col, []).append((fk_table, fk_col))
+        # For each target column with ≥2 sources, add cross-edges
+        for ref_col, sources in by_col.items():
+            if len(sources) < 2:
+                continue
+            # Sort so canonical order is deterministic
+            sources_sorted = sorted(sources)
+            for i in range(len(sources_sorted)):
+                for j in range(i + 1, len(sources_sorted)):
+                    t1, c1 = sources_sorted[i]
+                    t2, c2 = sources_sorted[j]
+                    a = (t1, c1)
+                    b = (t2, c2)
+                    if a <= b:
+                        edges.add((t1, c1, t2, c2))
+                    else:
+                        edges.add((t2, c2, t1, c1))
+
+    if not edges:
+        return ""
+
+    lines = [
+        "=== FOREIGN KEY RELATIONSHIPS (graph) ===",
+        "The ONLY valid join paths. Never join on name similarity alone.",
+        "If no direct edge exists, chain through intermediate tables.",
+        "",
+    ]
+
+    for t1, c1, t2, c2 in sorted(edges):
+        lines.append(f"  {t1}.{c1}  ↔  {t2}.{c2}")
+
+    lines.append("")
+    lines.append(
+        "To join tables with no direct edge, trace a path through "
+        "intermediate tables."
+    )
+    return "\n".join(lines)
+
+def _unwrap_expr(node: Tree) -> Tree | None:
+    """Drill through expr -> term -> factor to reach an attribute_ref."""
+    if node.data == "attribute_ref":
+        return node
+    if node.data in ("expr", "term", "factor"):
+        if node.children:
+            return _unwrap_expr(node.children[0])
+    return None
+
+
+def _collect_equalities(tree: Tree) -> list[tuple[str, str, str, str]]:
+    """Collect all (var1, col1, var2, col2) from A.col1 = B.col2 in the formula.
+
+    Only returns comparisons where both sides are attribute references
+    from different tuple variables (i.e. potential join conditions).
+    """
+    equalities: list[tuple[str, str, str, str]] = []
+
+    def walk(node):
+        if isinstance(node, Tree):
+            if node.data == "comparison":
+                comp_op_node = node.children[1]
+                if hasattr(comp_op_node, "data") and comp_op_node.data == "comp_op":
+                    op_token = comp_op_node.children[0]
+                    if op_token.type == "EQ":
+                        left = _unwrap_expr(node.children[0])
+                        right = _unwrap_expr(node.children[2])
+                        if left is not None and right is not None:
+                            var1 = left.children[0].children[0].value
+                            col1 = left.children[2].value
+                            var2 = right.children[0].children[0].value
+                            col2 = right.children[2].value
+                            if var1 != var2:
+                                equalities.append((var1, col1, var2, col2))
+            for child in node.children:
+                if isinstance(child, (Tree,)):
+                    walk(child)
+
+    walk(tree)
+    return equalities
+
+
+def _validate_fk_joins(trc_tree: Tree, db_path: str,
+                       var_table_map: dict[str, str],
+                       declared_table: str) -> str | None:
+    """Check cross-variable equalities in TRC against declared FKs.
+
+    Returns an error string if any equality is not a declared FK, or None.
+    """
+    fk_map, rev_fk_map = _build_fk_map(db_path)
+    equalities = _collect_equalities(trc_tree)
+
+    for var1, col1, var2, col2 in equalities:
+        table1 = var_table_map.get(var1)
+        table2 = var_table_map.get(var2)
+        if table1 is None or table2 is None:
+            continue
+
+        # Check direction 1: table1 has FK (col1 -> table2.col2)
+        fk_match = False
+        for fk_col, ref_table, ref_col in fk_map.get(table1, []):
+            if fk_col == col1 and ref_table == table2 and ref_col == col2:
+                fk_match = True
+                break
+        if fk_match:
+            continue
+
+        # Check direction 2: table2 has FK (col2 -> table1.col1)
+        for fk_col, ref_table, ref_col in fk_map.get(table2, []):
+            if fk_col == col2 and ref_table == table1 and ref_col == col1:
+                fk_match = True
+                break
+        if fk_match:
+            continue
+
+        # Not a declared FK — report error with available FK paths
+        fk_paths1 = fk_map.get(table1, [])
+        fk_paths2 = fk_map.get(table2, [])
+        rev_paths1 = rev_fk_map.get(table1, [])
+        rev_paths2 = rev_fk_map.get(table2, [])
+
+        lines = [
+            "CRITICAL: The join '{}.{} = {}.{}' is NOT a declared FOREIGN KEY.".format(
+                var1, col1, var2, col2),
+            "  Tables: '{}' ({}) and '{}' ({}).".format(table1, var1, table2, var2),
+            "  Two columns both containing 'Id' in their name does NOT",
+            "  mean they are related.  ONLY join on columns linked by a",
+            "  FOREIGN KEY declaration in the DDL.",
+        ]
+        if fk_paths1:
+            lines.append("  FK paths FROM '{}' ({}):".format(table1, var1))
+            for fk_c, ref_t, ref_c in fk_paths1:
+                lines.append("    {}.{} = <v>.{}  (\u2192 {})".format(var1, fk_c, ref_c, ref_t))
+        if rev_paths1:
+            lines.append("  Tables referencing '{}' ({}):".format(table1, var1))
+            for ref_c, fk_t, fk_c in rev_paths1:
+                lines.append("    <v>.{} = {}.{}  (FROM {})".format(fk_c, var1, ref_c, fk_t))
+        if fk_paths2:
+            lines.append("  FK paths FROM '{}' ({}):".format(table2, var2))
+            for fk_c, ref_t, ref_c in fk_paths2:
+                lines.append("    {}.{} = <v>.{}  (\u2192 {})".format(var2, fk_c, ref_c, ref_t))
+        if rev_paths2:
+            lines.append("  Tables referencing '{}' ({}):".format(table2, var2))
+            for ref_c, fk_t, fk_c in rev_paths2:
+                lines.append("    <v>.{} = {}.{}  (FROM {})".format(fk_c, var2, ref_c, fk_t))
+        lines.append("  If no direct FK exists, chain through intermediate tables.")
+
+        return "\n".join(lines)
+
+    return None
+
 
 def _resolve_table(name: str | None, real_cols: dict) -> str | None:
     """Case-insensitive table name lookup. Returns the real_cols key if found."""
@@ -158,6 +434,99 @@ def _resolve_table(name: str | None, real_cols: dict) -> str | None:
         if k.lower() == lower:
             return k
     return None
+
+def _validate_trc_body_columns(tree: Tree, real_cols: dict[str, tuple[str, ...]],
+                                declared_table: str) -> list[str]:
+    """Check every table and column reference in the TRC formula body against the real schema.
+    
+    Builds a tuple-variable → table mapping from all relation_atom nodes in the
+    formula (including inside EXISTS/FORALL scopes), then validates every
+    attribute_ref against that mapping. Returns a list of error messages
+    (empty list means all references are valid).
+    """
+    formula = tree.children[3]
+    errors: list[str] = []
+
+    # Step 1: build var → table mapping from every relation_atom
+    relation_atoms = _collect_relation_atoms(formula)
+    var_table_map: dict[str, str] = {}
+    for table_name, var_name in relation_atoms:
+        if var_name in var_table_map and var_table_map[var_name] != table_name:
+            # Warn about conflicting mappings — rare but possible
+            errors.append(
+                f"Variable '{var_name}' is ranged over multiple tables "
+                f"('{var_table_map[var_name]}' and '{table_name}') in the TRC body. "
+                f"Each variable should have exactly one range atom."
+            )
+        var_table_map[var_name] = table_name
+
+    # Step 2: validate every table name from relation atoms
+    table_names_seen: set[str] = set()
+    for table_name, var_name in relation_atoms:
+        if table_name in table_names_seen:
+            continue
+        table_names_seen.add(table_name)
+        resolved = _resolve_table(table_name, real_cols)
+        if resolved is None:
+            real_names = sorted(real_cols.keys())
+            sug_table, _ = _suggest_table_col(table_name, real_cols)
+            hint = f" Did you mean '{sug_table}'?" if sug_table else ""
+            errors.append(
+                f"Table '{table_name}' referenced by variable '{var_name}' "
+                f"does not exist in the database.{hint} "
+                f"Available tables: {real_names}"
+            )
+
+    # Step 3: validate every attribute reference
+    attr_refs = _collect_attribute_refs(formula)
+    for var_name, col_name in attr_refs:
+        table_name = var_table_map.get(var_name)
+        if table_name is None:
+            errors.append(
+                f"Variable '{var_name}' in '{var_name}.{col_name}' "
+                f"is not ranged over any table in the TRC body. "
+                f"Add a relation atom like SomeTable({var_name}) for it."
+            )
+            continue
+
+        resolved_table = _resolve_table(table_name, real_cols)
+        if resolved_table is None:
+            # Table was already reported above; no need to duplicate
+            continue
+
+        available_cols = real_cols.get(resolved_table, ())
+
+        if col_name not in available_cols:
+            # Step 1: within-table suggestion — find the closest column IN the
+            # SAME table.  This avoids the misleading suggestion where a column
+            # like 'MakeId' doesn't exist in model_list and the matcher picks
+            # 'car_names.MakeId' as best global match (which the LLM already
+            # knows about).  For model_list, the within-table match would be
+            # 'ModelId' or 'Model' — much more useful.
+            within_best, within_score = "", 0.0
+            for col in available_cols:
+                score = difflib.SequenceMatcher(
+                    None, col_name.lower(), col.lower()).ratio()
+                if score > within_score:
+                    within_score = score
+                    within_best = col
+            if within_score > 0.3:
+                hint = (f" Did you mean '{var_name}.{within_best}' (in table "
+                        f"'{resolved_table}')?")
+            else:
+                # Step 2: fall back to cross-table suggestion only when no
+                # reasonable match exists within the current table.
+                sug_table, sug_col = _suggest_table_col(col_name, real_cols)
+                hint = (f" Did you mean '{sug_table}.{sug_col}'?"
+                        if sug_table and sug_col else "")
+            errors.append(
+                f"Column '{var_name}.{col_name}' does not exist in table "
+                f"'{resolved_table}'.{hint} "
+                f"Available columns: {sorted(available_cols)}"
+            )
+
+    return errors
+
 
 def _suggest_table_col(declared_col: str, real_cols: dict[str, tuple[str, ...]]) -> tuple[str, str]:
     best_table, best_col, best_score = None, None, 0.0
@@ -237,8 +606,10 @@ def _explain_trc_parse_error(trc_text: str, message: str) -> str:
         )
     if _EXISTS_NO_VAR_RE.search(trc_text):
         return (
-            f"EXISTS/FORALL is missing a tuple variable.\n"
-            f"  Correct form: EXISTS d (Relation(d) AND condition)\n"
+            f"EXISTS/FORALL is missing a tuple variable. (remember this is not TRC, use EXISTS with a tuple variable, like \"EXISTS w\")\n"
+            f"  The tuple variable goes RIGHT AFTER EXISTS, before the opening '('.\n"
+            f"  Instead of:  EXISTS(TableName(var) AND ...)\n"
+            f"  Use:         EXISTS var (TableName(var) AND ...)\n"
             f"  (Raw parse error: {message})"
         )
     # Check for dot notation applied to a relation atom: Pets(v).PetID
@@ -252,6 +623,222 @@ def _explain_trc_parse_error(trc_text: str, message: str) -> str:
             "  Review the TRC grammar examples in the system prompt for correct syntax."
         )
     return message + "\nReview the TRC grammar examples in the system prompt above for correct syntax."
+
+
+def _explain_trc_compile_error(error: str) -> str:
+    """Turn a raw TRC compile error into actionable repair guidance, or '' if no pattern matches."""
+    # ── Pre-scan: count each error type across the whole message ──────────────
+    # (re.findall is used so the LLM sees ALL instances, not just the first)
+    has_misplaced = bool(re.search(
+        r"relation atom '([^']+)\(([^)]+)\)' is not a valid range atom here",
+        error))
+    missing_ranges: list[tuple[str, str]] = re.findall(
+        r"quantified variable '([^']+)' has no range atom such as '([^']+)'",
+        error)
+    misplaced_atoms: list[tuple[str, str]] = re.findall(
+        r"relation atom '([^']+)\(([^)]+)\)' is not a valid range atom here",
+        error)
+
+    # ═══ Pattern 0a ═══════════════════════════════════════════════════════════
+    # P1 + P2 together: a relation atom is not the free variable AND one or more
+    # EXISTS are missing range atoms.  Root cause: the LLM swapped which table
+    # belongs at the top level vs inside EXISTS.
+    if has_misplaced and missing_ranges:
+        m_ra = re.search(
+            r"relation atom '([^']+)\(([^)]+)\)' is not a valid range atom here: "
+            r"variable '([^']+)' is never introduced",
+            error)
+        if m_ra:
+            ra_table, ra_var = m_ra.group(1), m_ra.group(2)
+            qv_list = "\n".join(
+                f"       \u2022 EXISTS {v} \u2014 needs a range atom like "
+                f"TableName({v}) inside the body"
+                for v, _ in missing_ranges
+            )
+            return (
+                f"Two related problems in this TRC:\n"
+                f"\n"
+                f"  1. '{ra_table}({ra_var})' is a bare relation atom at the top\n"
+                f"     level but '{ra_var}' is NOT the free variable \u2014 a different\n"
+                f"     table's bare range atom was found first.  The compiler uses\n"
+                f"     the FIRST bare range atom to pick the free variable;\n"
+                f"     every other bare relation atom is rejected.\n"
+                f"\n"
+                f"  2. {len(missing_ranges)} EXISTS/FORALL quantifier(s) are missing\n"
+                f"     their range atom(s).  Their range atoms were probably moved\n"
+                f"     to the top level by mistake:\n"
+                f"{qv_list}\n"
+                f"\n"
+                f"  HOW TO FIX:\n"
+                f"    \u2022 '{ra_table}({ra_var})' must be the ONLY bare range atom at the\n"
+                f"      top level (before any EXISTS), making '{ra_var}' the free\n"
+                f"      variable.\n"
+                f"    \u2022 Move every other table's range atom inside its EXISTS body\n"
+                f"      so each quantified variable has exactly one.\n"
+                f"\n"
+                f"    Pattern:\n"
+                f"      {{ ... | {ra_table}({ra_var}) AND\n"
+                f"               EXISTS u (TableForU(u) AND ...) AND ... }}"
+            )
+
+    # ═══ Pattern 0b ═══════════════════════════════════════════════════════════
+    # Multiple P2s (no P1): several EXISTS bodies missing their range atoms.
+    # The existing single-P2 pattern only reports the first one.
+    if len(missing_ranges) >= 2:
+        qv_list = "\n".join(
+            f"       \u2022 EXISTS {v} \u2014 add a range atom such as "
+            f"{s} inside the body"
+            for v, s in missing_ranges
+        )
+        return (
+            f"{len(missing_ranges)} EXISTS/FORALL quantifiers are missing their "
+            f"range atoms:\n"
+            f"\n"
+            f"{qv_list}\n"
+            f"\n"
+            f"  Every quantified variable needs exactly one range atom inside "
+            f"its body:\n"
+            f"    EXISTS v (SomeTable(v) AND condition AND ...)"
+        )
+
+    # ═══ Pattern 0c ═══════════════════════════════════════════════════════════
+    # Multiple P1s (no P2): several bare relation atoms at wrong scope.
+    if len(misplaced_atoms) >= 2:
+        ra_list = "\n".join(
+            f"       \u2022 {t}({v}) \u2014 not the free variable's table"
+            for t, v in misplaced_atoms
+        )
+        return (
+            f"{len(misplaced_atoms)} bare relation atoms are at the top level "
+            f"but are not the free variable's table:\n"
+            f"\n"
+            f"{ra_list}\n"
+            f"\n"
+            f"  Only the FIRST bare relation atom becomes the free variable's "
+            f"range atom.  Move every other one inside an EXISTS body:\n"
+            f"    EXISTS v (TableName(v) AND ...)\n"
+            f"\n"
+            f"  Pattern:\n"
+            f"    {{ ... | FreeTable(fv) AND EXISTS u (OtherTable(u) AND ...) AND ... }}"
+        )
+
+    # Pattern 1: relation atom 'T(v)' is not a valid range atom here: variable 'v' is never introduced
+    m = re.search(
+        r"relation atom '([^']+)\(([^)]+)\)' is not a valid range atom here: "
+        r"variable '([^']+)' is never introduced",
+        error)
+    if m:
+        table, var = m.group(1), m.group(2)
+        return (
+            f"Variable '{var}' appears in a bare relation atom '{table}({var})' at the top level "
+            f"but was never introduced. Every variable in a relation atom must be introduced "
+            f"by exactly one range atom — either as the free variable or via EXISTS.\n"
+            f"  To fix: either make this the free variable's range atom, or wrap it as:\n"
+            f"    EXISTS {var} ({table}({var}) AND ...)")
+
+    # Pattern 2: quantified variable 'v' has no range atom such as 'V(v)'
+    m = re.search(
+        r"quantified variable '([^']+)' has no range atom such as '([^']+)'",
+        error)
+    if m:
+        var, suggested = m.group(1), m.group(2)
+        return (
+            f"Inside 'EXISTS {var} (...)', there is no range atom for '{var}'.\n"
+            f"  The variable after EXISTS must match the variable in a range atom inside the parentheses.\n"
+            f"  Correct: EXISTS {var} ({suggested} AND ...)\n"
+            f"  Wrong:   EXISTS {var} (OtherTable(x) AND ...)  ← range atom is for 'x', not '{var}'")
+
+    # Pattern 3: quantified variable 'v' has multiple range atoms
+    m = re.search(
+        r"quantified variable '([^']+)' has multiple range atoms \(([^)]+)\)",
+        error)
+    if m:
+        var, tables = m.group(1), m.group(2)
+        return (
+            f"Inside 'EXISTS {var} (...)', there are multiple range atoms: {tables}.\n"
+            f"  Exactly one range atom per quantifier is supported. Remove the extra range atoms.")
+
+    # Pattern 4: relation atom 'T(v)' on already ranged variable 'v'
+    m = re.search(
+        r"relation atom '([^']+)\(([^)]+)\)' on already ranged variable '([^']+)'",
+        error)
+    if m:
+        table, var = m.group(1), m.group(2)
+        return (
+            f"Variable '{var}' already has a range atom elsewhere.\n"
+            f"  Each variable can have only one range atom. Remove the duplicate "
+            f"'{table}({var})' or change the variable name.")
+
+    # Pattern 5: query variable 'v' has no range atom
+    m = re.search(
+        r"query variable '([^']+)' has no range atom such as '([^']+)'",
+        error)
+    if m:
+        var, suggested = m.group(1), m.group(2)
+        return (
+            f"The free variable '{var}' has no range atom at the top level.\n"
+            f"  Add a bare range atom like '{suggested}' before the pipe.\n"
+            f"  Example: {{ ... | {suggested} AND ... }}")
+
+    # Pattern 6: multiple range atoms for query variable 'v'
+    m = re.search(
+        r"multiple range atoms for query variable '([^']+)' \(([^)]+)\)",
+        error)
+    if m:
+        var, tables = m.group(1), m.group(2)
+        return (
+            f"The free variable '{var}' has multiple range atoms: {tables}.\n"
+            f"  Only one range atom for the free variable is supported. "
+            f"Move the others inside EXISTS quantifiers.")
+
+    # Pattern 7: could not determine free variable
+    if "could not determine free variable" in error:
+        return (
+            "Could not determine the free variable.\n"
+            "  Ensure exactly one bare range atom (without EXISTS) is present at the top level "
+            "before the pipe.\n"
+            "  Example: { v.col1, v.col2 | Table(v) AND v.col3 > 0 }")
+
+    # Pattern 8: variable is out of scope (defined by a quantifier but referenced outside it)
+    m = re.search(
+        r"variable '([^']+)' used in '([^']+)' is not in scope here",
+        error)
+    if m:
+        var = m.group(1)
+        ref = m.group(2)
+        # Extract the defining-table hint from the new error format
+        table_m = re.search(
+            r"is defined inside:\s+exists \w+ \(([^)]+)\(\w+\) AND \.\.\.\)",
+            error)
+        table_name = table_m.group(1) if table_m else var.upper()
+        # Check if it's the sibling-scope case (reference inside a quantifier)
+        inside_m = re.search(r"\(inside: exists ([^)]+)\)", error)
+        sibling_m = re.search(r"SIBLING scopes", error)
+        if sibling_m and inside_m:
+            inside_var = inside_m.group(1)
+            return (
+                f"Scoping error: '{var}' is defined by "
+                f"'exists {var}({table_name}({var}) AND ...)'\n"
+                f"but is referenced from inside 'exists {inside_var}(...)', "
+                f"which is a SIBLING scope.\n"
+                f"The compiler error above shows exactly how to fix it.\n"
+                f"FOLLOW THE COMPILER'S FIX EXAMPLE \u2014 move the "
+                f"'exists {inside_var}(...)' clause\n"
+                f"INSIDE 'exists {var}(...)'."
+            )
+        else:
+            # Top-level reference (no enclosing quantifier)
+            return (
+                f"Scoping error: '{var}' is defined inside a quantifier\n"
+                f"but referenced at the top-level formula (outside any quantifier).\n"
+                f"FOLLOW THE COMPILER'S FIX EXAMPLE \u2014 move the reference to "
+                f"'{var}.{ref.split('.')[1]}'\n"
+                f"inside 'exists {var}(...)'."
+            )
+
+    return ""
+
+
 def build_starting_trc_skeleton(declared_tables: list[dict]) -> str:
     """Build a starting TRC skeleton for each declared table.
 
@@ -503,7 +1090,8 @@ class TwoAgentSystem:
 
     def _phase_view(self, question, primary_output, usage, budget,
                     previous_error=None, previous_trc_json=None,
-                    finished_tables: set[str] | None = None):
+                    finished_tables: set[str] | None = None,
+                    repair_table: str | None = None):
         # --- Programmatic fallback for column-mapping errors ---
         # When the error already contains the exact corrected TRC, apply it
         # directly without calling the LLM. Faster and more reliable.
@@ -533,6 +1121,7 @@ class TwoAgentSystem:
                         return trc_items, attempt, "programmatic_fix"
 
         schema_text = _retrieve_schema(question, self.config)
+        fk_graph = _render_fk_graph(question.db_path)
         hints = dialect_hints(question.dialect)
         hints_block = f"\n\n{hints}" if hints else ""
         declared_tables = primary_output.get("declared_tables", [])
@@ -546,8 +1135,13 @@ class TwoAgentSystem:
             except (json.JSONDecodeError, TypeError):
                 pass
 
-        # Determine which table the error refers to (for targeted repair)
-        repair_table: str | None = _extract_declared_table_name(previous_error)
+        # Determine which table the error refers to (for targeted repair).
+        # Use the explicitly passed repair_table when available (more reliable
+        # than parsing the error string, which may not contain a table name).
+        if repair_table is not None:
+            repair_table_name: str | None = repair_table
+        else:
+            repair_table_name = _extract_declared_table_name(previous_error)
         # Track per-table LLM calls for a combined attempt
         total_input_tokens = 0
         total_output_tokens = 0
@@ -565,28 +1159,32 @@ class TwoAgentSystem:
                 continue
 
             # In repair mode: retry only the failed table, keep others as-is
-            if repair_table and name != repair_table and name in previous_items:
+            if repair_table_name and name != repair_table_name and name in previous_items:
                 combined_items.append(previous_items[name])
                 continue
             # When no repair target, preserve valid previous TRCs
-            if not repair_table and name in previous_items and name not in (finished_tables or set()) and _is_valid_trc(previous_items[name].get("trc", ""), previous_error):
+            if not repair_table_name and name in previous_items and name not in (finished_tables or set()) and _is_valid_trc(previous_items[name].get("trc", ""), previous_error):
                 combined_items.append(previous_items[name])
                 continue
 
             # Build single-table skeleton
             single_trc = build_starting_trc_skeleton([dt])
             sys_body = VIEW_AGENT_SYSTEM.format(
-                schema=schema_text, dialect_hints_block=hints_block,
+                schema=schema_text, fk_graph=fk_graph, dialect_hints_block=hints_block,
                 declared_tables=json.dumps(dt),
                 starting_trc=single_trc,
             )
             if previous_error:
                 repair_sys = VIEW_REPAIR_SYSTEM.format(
-                    schema=schema_text,
+                    schema=schema_text, fk_graph=fk_graph,
                     declared_tables=json.dumps(dt),
                 )
                 prev_trc = previous_items.get(name, {}).get("trc", "unknown")
-                user_msg = VIEW_REPAIR_USER.format(error=previous_error, previous_trc=prev_trc, declared_intent=dt.get("intent", ""))
+                guided_error = previous_error
+                guidance = _explain_trc_compile_error(previous_error)
+                if guidance:
+                    guided_error = f"{previous_error}\n\nHow to fix: {guidance}"
+                user_msg = VIEW_REPAIR_USER.format(error=guided_error, previous_trc=prev_trc, declared_intent=dt.get("intent", ""))
                 messages = [Message("system", repair_sys), Message("user", user_msg)]
             else:
                 messages = [Message("system", sys_body),
@@ -665,7 +1263,7 @@ class TwoAgentSystem:
                              skip_validation: set[str] | None = None):
         views = []
         updated_sql = primary_sql
-        real_cols = table_columns(question.db_path) if declared_tables_spec else {}
+        real_cols = table_columns(question.db_path)
         trc_by_view: dict[str, str] = {}
         skip = skip_validation or set()
         for item in trc_items:
@@ -748,9 +1346,68 @@ class TwoAgentSystem:
                     projected_aliases = {alias for alias, _, _ in proj_items}
                     projected_sources = {source for _, _, source in proj_items}
 
+                    # Build var→table map from ALL relation atoms (including inside EXISTS/FORALL)
+                    # so we can detect undefined tuple variables before generating column errors.
+                    all_relation_atoms = _collect_relation_atoms(tree.children[3])
+                    var_table_map: dict[str, str] = {}
+                    for table_name_, var_name_ in all_relation_atoms:
+                        var_table_map[var_name_] = table_name_
+
+                    # Check for multiple bare range atoms at the top level
+                    # (only ONE bare range atom is allowed — the free variable's table;
+                    #  every other table must be introduced via EXISTS/FORALL)
+                    top_level_atoms = _collect_top_level_relation_atoms(tree.children[3])
+                    if len(top_level_atoms) >= 2:
+                        first = top_level_atoms[0]
+                        rest = top_level_atoms[1:]
+                        rest_str = ", ".join(f"'{t}({v})'" for t, v in rest)
+                        rest_fix_lines = "\n".join(
+                            f"    EXISTS {v} ({t}({v}) AND {first[1]}.<join_col> = {v}.<join_col>)"
+                            for t, v in rest
+                        )
+                        err = (
+                            f"Multiple bare range atoms at the top level: "
+                            f"'{first[0]}({first[1]})' (free variable) AND {rest_str}.\n"
+                            f"  Only ONE bare range atom is allowed at the top level "
+                            f"(the free variable's table).\n"
+                            f"  All other tables MUST be introduced via EXISTS quantifiers.\n"
+                            f"  Example pattern to follow:\n"
+                            f"    {{ ... | {first[0]}({first[1]}) AND\n"
+                            f"{rest_fix_lines} }}\n"
+                            f"  Declared table: {declared_table}\n"
+                            f"  Current TRC: {trc_text}"
+                        )
+                        return None, views, err, declared_table, None
+
                     # Check each projection item's source column exists in real table
-                    for alias, _, source in proj_items:
-                        if source not in available:
+                    for alias, tuple_var, source in proj_items:
+                        # First: is the tuple variable defined by a range atom?
+                        var_table = var_table_map.get(tuple_var)
+                        if var_table is None:
+                            sug_table, sug_col = _suggest_table_col(source, real_cols)
+                            tip = ""
+                            if sug_table:
+                                tip = (
+                                    f" (column '{source}' exists in table "
+                                    f"'{sug_table}'; add '{sug_table}({tuple_var})' "
+                                    f"to the formula)"
+                                )
+                            defined_vars = sorted(var_table_map.keys())
+                            err = (
+                                f"Tuple variable '{tuple_var}' used in "
+                                f"projection '{alias} = {tuple_var}.{source}' "
+                                f"is not defined by any range atom.{tip}\n"
+                                f"  Declared table: {declared_table}\n"
+                                f"  Defined tuple variables in formula: "
+                                f"{defined_vars}\n"
+                                f"  Current TRC: {trc_text}"
+                            )
+                            return None, views, err, declared_table, None
+
+                        # Second: check if the source column exists in the variable's table
+                        resolved_var_table = _resolve_table(var_table, real_cols)
+                        var_available = set(real_cols.get(resolved_var_table or "", []))
+                        if source not in var_available:
                             all_tables = _all_relation_tables(tree.children[3])
                             all_cols = set()
                             for tn in all_tables:
@@ -768,7 +1425,7 @@ class TwoAgentSystem:
                                 proj_map = {a: s for a, _, s in proj_items if a in wanted}
                                 any_mapped = False
                                 for c in sorted(wanted):
-                                    if c == source and sug_col:
+                                    if proj_map.get(c) == source and sug_col:
                                         corrected_proj_parts.append(f"{c} = v.{sug_col}")
                                         any_mapped = True
                                         if sug_table and sug_table != real_table:
@@ -799,16 +1456,33 @@ class TwoAgentSystem:
                                     pred_text = "..."
 
                                 corrected_trc = "{" + ", ".join(corrected_proj_parts) + " | " + pred_text + "}"
-                                if any_mapped:
-                                    corrected_trc = corrected_trc[:-1] + "}"
                                 if corrected_table != real_table:
                                     corrected_trc = corrected_trc.replace(f"{real_table}(", f"{corrected_table}(", 1)
 
                                 resolved_ct = _resolve_table(corrected_table, real_cols)
                                 avail_cols = sorted(real_cols.get(resolved_ct, set())) if resolved_ct else []
-                                err = (f"source column '{source}' not found in table {real_table}.\n"
+
+                                # Validate that all projected source columns in the corrected TRC
+                                # actually exist in the corrected table before attaching the marker.
+                                corrected_sources = set()
+                                for part in corrected_proj_parts:
+                                    m = re.search(r'v\.(\w+)', part)
+                                    if m:
+                                        corrected_sources.add(m.group(1))
+                                all_sources_valid = (
+                                    bool(corrected_sources)
+                                    and corrected_sources.issubset(set(avail_cols))
+                                )
+                                marker_line = (
+                                    f"  *** COPY THIS TRC EXACTLY: ***\n"
+                                    if all_sources_valid else ""
+                                )
+                                err = (f"The column '{source}' is not in table '{var_table}' "
+                                       f"(mapped to tuple '{tuple_var}'), try using a different table "
+                                       f"or including another table using in addition "
+                                       f"to the current tables. To do so you MUST use 'exists v ( TableName(v) ... )'.\n"
                                        f"  Declared table: {declared_table}\n"
-                                       f"  *** COPY THIS TRC EXACTLY: ***\n"
+                                       f"{marker_line}"
                                        f"  {corrected_trc}\n"
                                        f"  (Available columns in {corrected_table}: {avail_cols})")
                                 return None, views, err, declared_table, None
@@ -858,7 +1532,6 @@ class TwoAgentSystem:
                             for c, col in fixes
                         )
                         if min_fix_score >= 0.5:
-                            corrected_trc = corrected_trc[:-1] + "}"
                             missing_labels = ", ".join(f"'{m}'" for m in sorted(missing))
                             err = (f"Declared table '{declared_table}' requires column(s) {missing_labels}"
                                    f" and {'they need' if len(missing) > 1 else 'it needs'} to be added to the TRC.\n"
@@ -884,6 +1557,60 @@ class TwoAgentSystem:
                                f"that are not declared in the table spec. "
                                f"Declared columns: {wanted}")
                         return None, views, err, declared_table, None
+
+            # Validate columns and tables referenced in the TRC formula body
+            # (conditions, comparisons, join predicates — everything after the |)
+            body_errors = _validate_trc_body_columns(tree, real_cols, declared_table)
+            if body_errors:
+                err = (f"TRC for '{declared_table}' has invalid references in the formula body:\n"
+                       + "\n".join(f"  - {e}" for e in body_errors))
+
+                # Append FK path hints for each referenced table to help the
+                # agent fix ID-name guess errors (e.g. 'ml.MakeId' doesn't exist
+                # in model_list; show available FK paths so the agent sees the
+                # real join column).
+                relation_atoms = _collect_relation_atoms(tree.children[3])
+                var_table_map_fk_b: dict[str, str] = {}
+                for tn_b, vn_b in relation_atoms:
+                    resolved_b = _resolve_table(tn_b, real_cols)
+                    if resolved_b:
+                        var_table_map_fk_b[vn_b] = resolved_b
+                try:
+                    fk_map_b, rev_fk_map_b = _build_fk_map(question.db_path)
+                    extra_fk_hints: list[str] = []
+                    for vn_b, tn_b in var_table_map_fk_b.items():
+                        fk_paths = fk_map_b.get(tn_b, ())
+                        rev_paths = rev_fk_map_b.get(tn_b, ())
+                        if fk_paths:
+                            extra_fk_hints.append(
+                                f"  FK paths from '{tn_b}' ({vn_b}): "
+                                + "; ".join(f"{vn_b}.{fc} → {rt}.{rc}"
+                                            for fc, rt, rc in fk_paths))
+                        if rev_paths:
+                            extra_fk_hints.append(
+                                f"  Tables that reference '{tn_b}' ({vn_b}): "
+                                + "; ".join(f"{ft}.{ffc} → {vn_b}.{rc}"
+                                            for rc, ft, ffc in rev_paths))
+                    if extra_fk_hints:
+                        err += "\n" + "\n".join(extra_fk_hints)
+                except Exception:
+                    pass  # FK hints are best-effort
+
+                return None, views, err, declared_table, None
+
+            # ⛔ PROGRAMMATIC FK VALIDATION: check every cross-variable equality
+            # (=) against the declared FOREIGN KEYs in the DDL.  This catches the
+            # common mistake of joining two "Id"-named columns from different tables
+            # that have no FK relationship, e.g. car_makers.Id = car_names.MakeId.
+            relation_atoms = _collect_relation_atoms(tree.children[3])
+            var_table_map_fk: dict[str, str] = {}
+            for tn, vn in relation_atoms:
+                resolved = _resolve_table(tn, real_cols)
+                if resolved:
+                    var_table_map_fk[vn] = resolved
+            fk_error = _validate_fk_joins(tree, question.db_path, var_table_map_fk, declared_table)
+            if fk_error:
+                return None, views, fk_error, declared_table, None
 
             trc = TRCExpression(text=trc_text, free_vars=[])
             try:
@@ -984,16 +1711,19 @@ class TwoAgentSystem:
                 trc_items = None
                 compile_error = None
                 updated_sql = None
+                failing_declared_table = None
                 last_trc_json = None
+                last_trc_json_raw = None  # raw TRC JSON (with whitespace) for repair context
                 stuck_count = 0
                 finished_tables: set[str] = set()
                 for repair_i in range(max_repairs + 1):
                     prev_err = compile_error if repair_i > 0 else None
-                    prev_json = last_trc_json if repair_i > 0 and last_trc_json else None
+                    prev_json = last_trc_json_raw if repair_i > 0 and last_trc_json_raw else None
                     trc_items, view_attempt, view_err = self._phase_view(
                         question, primary_output, usage, budget,
                         previous_error=prev_err, previous_trc_json=prev_json,
-                             finished_tables=finished_tables)
+                        finished_tables=finished_tables,
+                        repair_table=failing_declared_table if repair_i > 0 else None)
                     if view_err == "budget_exhausted":
                         error_message = "budget exhausted"
                         break
@@ -1034,24 +1764,26 @@ class TwoAgentSystem:
                     else:
                         stuck_count = 0
                     last_trc_json = cur_sig
+                    last_trc_json_raw = json.dumps(trc_items)  # preserve original whitespace for repair context
                     if stuck_count >= 4:
                         status = Status.COMPILE_ERROR
                         error_message = (
                             f"view_agent_repeated_identical_output: "
                             f"{compile_error or 'parse error'}")
+                        # Mark the stuck attempts so their problem field is not None.
+                        for va in (view_attempt if isinstance(view_attempt, list) else [view_attempt]):
+                            if va and not va.problem:
+                                va.problem = error_message
                         break
 
                     # Reorder so the table being repaired is checked first.
                     # This ensures _compile_and_execute's "first error" return
                     # is about the table the agent is currently working on.
-                    if trc_items and prev_err:
-                        dt_m = re.search(r"Declared table: (\S+)", prev_err)
-                        if dt_m:
-                            repair_name = dt_m.group(1)
-                            for i, item in enumerate(trc_items):
-                                if item.get("declared_table") == repair_name and i > 0:
-                                    trc_items[0], trc_items[i] = trc_items[i], trc_items[0]
-                                    break
+                    if trc_items and failing_declared_table:
+                        for i, item in enumerate(trc_items):
+                            if item.get("declared_table") == failing_declared_table and i > 0:
+                                trc_items[0], trc_items[i] = trc_items[i], trc_items[0]
+                                break
 
                     exec_result, views, compile_error, failing_declared_table, updated_sql = self._compile_and_execute(
                         question, primary_output["sql"], trc_items,

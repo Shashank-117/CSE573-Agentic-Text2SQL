@@ -51,12 +51,22 @@ def _render_ddl(table: dict) -> str:
         if column.get("primary_key"):
             parts.append("PRIMARY KEY")
         lines.append(" ".join(p for p in parts if p))
+    fk_lines: list[str] = []
     for fk in table.get("foreign_keys", []):
-        lines.append(
+        fk_lines.append(
             f"  FOREIGN KEY ({_quote(fk['column'])}) REFERENCES "
             f"{_quote(fk['references_table'])}({_quote(str(fk['references_column']))})"
         )
-    return f"CREATE TABLE {_quote(table['name'])} (\n" + ",\n".join(lines) + "\n);"
+    lines.extend(fk_lines)
+    ddl = f"CREATE TABLE {_quote(table['name'])} (\n" + ",\n".join(lines) + "\n);"
+    # Append a comment summarising FK join paths for quick reference
+    if fk_lines:
+        paths = []
+        for fk in table.get("foreign_keys", []):
+            c, rt, rc = fk['column'], fk['references_table'], fk['references_column']
+            paths.append(f"    {_quote(table['name'])}.{_quote(c)} → {_quote(rt)}.{_quote(rc)}")
+        ddl += "\n/* Foreign key paths:\n" + "\n".join(paths) + "\n*/"
+    return ddl
 
 
 def _format_value(value: object) -> str:

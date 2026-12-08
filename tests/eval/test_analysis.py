@@ -68,7 +68,7 @@ def test_runner_flags_over_budget_but_keeps_official_verdict(company_entry, eval
 
 
 def test_within_budget_recomputed_for_old_records():
-    old = {"model_calls": 9, "retry_count": 0, "input_tokens": 0}   # no within_budget field
+    old = {"model_calls": 33, "retry_count": 0, "input_tokens": 0}   # no within_budget field; 33 > Budget().max_model_calls=32
     assert within_budget(old) is False
     assert within_budget({"model_calls": 1}) is True
 
