@@ -1,0 +1,5 @@
+run_id,system_name,benchmark,repeat_index,difficulty,evaluated,correct,execution_accuracy
+single_agent_llm_spider1_20261209T232908Z,single_agent_llm,spider1,0,easy,248,232,0.9354838709677419
+single_agent_llm_spider1_20261209T232908Z,single_agent_llm,spider1,0,medium,446,385,0.8632286995515696
+single_agent_llm_spider1_20261209T232908Z,single_agent_llm,spider1,0,hard,174,135,0.7758620689655172
+single_agent_llm_spider1_20261209T232908Z,single_agent_llm,spider1,0,extra,166,89,0.536144578313253

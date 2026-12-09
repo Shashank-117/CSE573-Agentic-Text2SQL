@@ -1,0 +1,1014 @@
+run_id,system_name,benchmark,question_id,db_id,status,execution_error,eval_detail,error_message,generated_sql
+single_agent_llm_spider1_20261209T232908Z,single_agent_llm,spider1,spider1_dev_000016,concert_singer,executed,,result mismatch,,"SELECT MAX(Capacity) AS max_capacity, AVG(Average) AS average_capacity FROM stadium;"
+single_agent_llm_spider1_20261209T232908Z,single_agent_llm,spider1,spider1_dev_000065,pets_1,executed,,result mismatch,,"SELECT s.Fname, s.Age
+FROM Student s
+WHERE EXISTS (
+  SELECT 1
+  FROM Has_Pet hp
+  JOIN Pets p ON hp.PetID = p.PetID
+  WHERE hp.StuID = s.StuID AND p.PetType = 'dog'
+)
+AND NOT EXISTS (
+  SELECT 1
+  FROM Has_Pet hp
+  JOIN Pets p ON hp.PetID = p.PetID
+  WHERE hp.StuID = s.StuID AND p.PetType = 'cat'
+);"
+single_agent_llm_spider1_20261209T232908Z,single_agent_llm,spider1,spider1_dev_000066,pets_1,executed,,result mismatch,,"SELECT DISTINCT s.Fname
+FROM Student s
+JOIN Has_Pet hp ON s.StuID = hp.StuID
+JOIN Pets p ON hp.PetID = p.PetID
+WHERE p.PetType = 'dog'
+AND NOT EXISTS (
+    SELECT 1
+    FROM Has_Pet hp2
+    JOIN Pets p2 ON hp2.PetID = p2.PetID
+    WHERE hp2.StuID = s.StuID AND p2.PetType = 'cat'
+);"
+single_agent_llm_spider1_20261209T232908Z,single_agent_llm,spider1,spider1_dev_000071,pets_1,executed,,result mismatch,,"SELECT p.PetType, AVG(s.Age) AS avg_age, MAX(s.Age) AS max_age
+FROM Student s
+JOIN Has_Pet hp ON s.StuID = hp.StuID
+JOIN Pets p ON hp.PetID = p.PetID
+GROUP BY p.PetType;"
+single_agent_llm_spider1_20261209T232908Z,single_agent_llm,spider1,spider1_dev_000072,pets_1,executed,,result mismatch,,"SELECT p.PetType, AVG(s.Age) AS avg_age, MAX(s.Age) AS max_age
+FROM Student s
+JOIN Has_Pet hp ON s.StuID = hp.StuID
+JOIN Pets p ON hp.PetID = p.PetID
+GROUP BY p.PetType;"
+single_agent_llm_spider1_20261209T232908Z,single_agent_llm,spider1,spider1_dev_000079,pets_1,executed,,result mismatch,,"SELECT Student.StuID, COUNT(Has_Pet.PetID) AS NumberOfPets
+FROM Student
+LEFT JOIN Has_Pet ON Student.StuID = Has_Pet.StuID
+GROUP BY Student.StuID;"
+single_agent_llm_spider1_20261209T232908Z,single_agent_llm,spider1,spider1_dev_000089,car_1,executed,,result mismatch,,"SELECT co.Continent, COUNT(c.CountryId) AS NumberOfCountries
+FROM countries c
+JOIN continents co ON c.Continent = co.ContId
+GROUP BY co.Continent;"
+single_agent_llm_spider1_20261209T232908Z,single_agent_llm,spider1,spider1_dev_000090,car_1,executed,,result mismatch,,"SELECT c.Continent, c.CountryName, COUNT(c.CountryId) AS CountryCount
+FROM countries c
+JOIN continents con ON c.Continent = con.ContId
+GROUP BY c.Continent, c.CountryName;"
+single_agent_llm_spider1_20261209T232908Z,single_agent_llm,spider1,spider1_dev_000093,car_1,executed,,result mismatch,,"SELECT 
+    cm.FullName, 
+    cm.Id, 
+    COUNT(cn.Model) AS NumberOfModels
+FROM 
+    car_makers cm
+JOIN 
+    model_list ml ON cm.Id = ml.Maker
+JOIN 
+    car_names cn ON ml.Model = cn.Model
+GROUP BY 
+    cm.FullName, cm.Id;"
+single_agent_llm_spider1_20261209T232908Z,single_agent_llm,spider1,spider1_dev_000094,car_1,executed,,result mismatch,,"SELECT 
+    cm.Maker, 
+    cm.FullName, 
+    cm.Id, 
+    COUNT(ml.Model) AS ModelCount
+FROM 
+    car_makers cm
+JOIN 
+    model_list ml ON cm.Id = ml.Maker
+GROUP BY 
+    cm.Maker, cm.FullName, cm.Id;"
+single_agent_llm_spider1_20261209T232908Z,single_agent_llm,spider1,spider1_dev_000099,car_1,executed,,result mismatch,,"SELECT DISTINCT T1.Maker, T1.FullName 
+FROM car_makers AS T1 
+JOIN model_list AS T2 ON T1.Id = T2.Maker 
+JOIN cars_data AS T3 ON T2.ModelId = T3.Id 
+WHERE T3.Year = 1970;"
+single_agent_llm_spider1_20261209T232908Z,single_agent_llm,spider1,spider1_dev_000100,car_1,executed,,result mismatch,,"SELECT DISTINCT T1.Maker, T1.FullName 
+FROM car_makers AS T1 
+JOIN cars_data AS T2 ON T1.Id = T2.Id 
+WHERE T2.Year = 1970;"
+single_agent_llm_spider1_20261209T232908Z,single_agent_llm,spider1,spider1_dev_000101,car_1,executed,,result mismatch,,"SELECT T2.Make, T1.Year
+FROM cars_data AS T1
+JOIN car_names AS T2 ON T1.Id = T2.MakeId
+ORDER BY T1.Year ASC
+LIMIT 1;"
+single_agent_llm_spider1_20261209T232908Z,single_agent_llm,spider1,spider1_dev_000102,car_1,executed,,result mismatch,,"SELECT T1.Maker, T2.Year FROM car_makers AS T1 INNER JOIN cars_data AS T2 ON T1.Id = T2.Id ORDER BY T2.Year ASC LIMIT 1;"
+single_agent_llm_spider1_20261209T232908Z,single_agent_llm,spider1,spider1_dev_000106,car_1,executed,,result mismatch,,"SELECT c.Continent, COUNT(cm.Id) AS CarMakersCount
+FROM countries c
+JOIN car_makers cm ON c.CountryId = cm.Country
+GROUP BY c.Continent;"
+single_agent_llm_spider1_20261209T232908Z,single_agent_llm,spider1,spider1_dev_000110,car_1,executed,,result mismatch,,"SELECT 
+    cm.Maker, 
+    cm.FullName, 
+    COUNT(ml.Model) AS NumberOfModels
+FROM 
+    car_makers cm
+JOIN 
+    model_list ml ON cm.Id = ml.Maker
+GROUP BY 
+    cm.Maker, 
+    cm.FullName;"
+single_agent_llm_spider1_20261209T232908Z,single_agent_llm,spider1,spider1_dev_000111,car_1,executed,,result mismatch,,"SELECT T2.Accelerate 
+FROM model_list AS T1 
+INNER JOIN cars_data AS T2 ON T1.ModelId = T2.Id 
+WHERE T1.Model = 'amc hornet sportabout (sw)'"
+single_agent_llm_spider1_20261209T232908Z,single_agent_llm,spider1,spider1_dev_000112,car_1,executed,,result mismatch,,"SELECT T2.Accelerate 
+FROM model_list AS T1 
+INNER JOIN cars_data AS T2 ON T1.ModelId = T2.Id 
+WHERE T1.Model = 'amc hornet sportabout (sw)';"
+single_agent_llm_spider1_20261209T232908Z,single_agent_llm,spider1,spider1_dev_000121,car_1,executed,,result mismatch,,"SELECT T1.Maker, T2.Model FROM car_makers AS T1 INNER JOIN model_list AS T2 ON T1.Id = T2.Maker;"
+single_agent_llm_spider1_20261209T232908Z,single_agent_llm,spider1,spider1_dev_000122,car_1,executed,,result mismatch,,"SELECT T1.Maker, T2.Model FROM car_makers AS T1 INNER JOIN model_list AS T2 ON T1.Id = T2.Maker"
+single_agent_llm_spider1_20261209T232908Z,single_agent_llm,spider1,spider1_dev_000124,car_1,executed,,result mismatch,,"SELECT T1.CountryName, T1.CountryId 
+FROM countries AS T1 
+INNER JOIN car_makers AS T2 ON T1.CountryId = T2.Country;"
+single_agent_llm_spider1_20261209T232908Z,single_agent_llm,spider1,spider1_dev_000138,car_1,executed,,result mismatch,,"SELECT AVG(Edispl) 
+FROM cars_data 
+JOIN car_names ON cars_data.Id = car_names.MakeId 
+WHERE Make = 'volkswagen';"
+single_agent_llm_spider1_20261209T232908Z,single_agent_llm,spider1,spider1_dev_000142,car_1,executed,,result mismatch,,"SELECT T2.Model, COUNT(DISTINCT T1.Horsepower) AS VersionCount
+FROM cars_data AS T1
+JOIN car_names AS T2 ON T1.Id = T2.MakeId
+GROUP BY T2.Model
+ORDER BY VersionCount DESC
+LIMIT 1;"
+single_agent_llm_spider1_20261209T232908Z,single_agent_llm,spider1,spider1_dev_000147,car_1,executed,,result mismatch,,"SELECT COUNT(*) 
+FROM car_names 
+JOIN model_list ON car_names.Model = model_list.Model 
+JOIN car_makers ON model_list.Maker = car_makers.Id 
+WHERE car_makers.FullName = 'American Motor Company';"
+single_agent_llm_spider1_20261209T232908Z,single_agent_llm,spider1,spider1_dev_000148,car_1,executed,,result mismatch,,"SELECT COUNT(*) 
+FROM car_names 
+JOIN model_list ON car_names.Model = model_list.Model 
+WHERE model_list.Maker = 1;"
+single_agent_llm_spider1_20261209T232908Z,single_agent_llm,spider1,spider1_dev_000150,car_1,executed,,result mismatch,,"SELECT T1.Maker, T1.FullName 
+FROM car_makers AS T1 
+JOIN model_list AS T2 ON T1.Id = T2.Maker 
+GROUP BY T1.Maker, T1.FullName 
+HAVING COUNT(T2.Model) > 3;"
+single_agent_llm_spider1_20261209T232908Z,single_agent_llm,spider1,spider1_dev_000151,car_1,executed,,result mismatch,,"SELECT DISTINCT car_names.Model 
+FROM car_names 
+JOIN cars_data ON car_names.MakeId = cars_data.Id 
+JOIN model_list ON car_names.Model = model_list.Model 
+WHERE (model_list.Maker = (SELECT Id FROM car_makers WHERE FullName = 'General Motors') OR cars_data.Weight > 3500);"
+single_agent_llm_spider1_20261209T232908Z,single_agent_llm,spider1,spider1_dev_000152,car_1,executed,,result mismatch,,"SELECT DISTINCT Model 
+FROM car_names 
+JOIN cars_data ON car_names.MakeId = cars_data.Id 
+WHERE Make = 'general motors' OR Weight > 3500;"
+single_agent_llm_spider1_20261209T232908Z,single_agent_llm,spider1,spider1_dev_000154,car_1,executed,,result mismatch,,"SELECT DISTINCT Year 
+FROM cars_data 
+WHERE Weight < 4000 OR Weight > 3000;"
+single_agent_llm_spider1_20261209T232908Z,single_agent_llm,spider1,spider1_dev_000157,car_1,executed,,result mismatch,,"SELECT Cylinders FROM cars_data 
+JOIN car_names ON cars_data.Id = car_names.MakeId 
+WHERE Make = 'volvo' 
+ORDER BY Accelerate ASC 
+LIMIT 1;"
+single_agent_llm_spider1_20261209T232908Z,single_agent_llm,spider1,spider1_dev_000158,car_1,executed,,result mismatch,,"SELECT Cylinders FROM cars_data 
+JOIN car_names ON cars_data.Id = car_names.MakeId 
+WHERE Make = 'volkswagen' 
+ORDER BY Accelerate ASC 
+LIMIT 1;"
+single_agent_llm_spider1_20261209T232908Z,single_agent_llm,spider1,spider1_dev_000159,car_1,executed,,result mismatch,,"SELECT COUNT(*) 
+FROM cars_data 
+WHERE Accelerate > (SELECT MAX(Horsepower) FROM cars_data);"
+single_agent_llm_spider1_20261209T232908Z,single_agent_llm,spider1,spider1_dev_000160,car_1,executed,,result mismatch,,"SELECT COUNT(*) 
+FROM cars_data 
+WHERE Accelerate > (SELECT MAX(Accelerate) FROM cars_data);"
+single_agent_llm_spider1_20261209T232908Z,single_agent_llm,spider1,spider1_dev_000161,car_1,executed,,result mismatch,,"SELECT COUNT(*) 
+FROM (
+  SELECT c.CountryId 
+  FROM car_makers cm 
+  JOIN countries c ON cm.Country = c.CountryId 
+  GROUP BY c.CountryId 
+  HAVING COUNT(cm.Maker) > 2
+);"
+single_agent_llm_spider1_20261209T232908Z,single_agent_llm,spider1,spider1_dev_000162,car_1,executed,,result mismatch,,"SELECT COUNT(*) 
+FROM (
+  SELECT c.CountryId 
+  FROM car_makers cm 
+  JOIN countries c ON cm.Country = c.CountryId 
+  GROUP BY c.CountryId 
+  HAVING COUNT(cm.Maker) > 2
+);"
+single_agent_llm_spider1_20261209T232908Z,single_agent_llm,spider1,spider1_dev_000165,car_1,executed,,result mismatch,,"SELECT T2.Model, MAX(T1.Horsepower) AS MaxHorsepower
+FROM cars_data AS T1
+JOIN car_names AS T2 ON T1.Id = T2.MakeId
+WHERE T1.Cylinders = 4;"
+single_agent_llm_spider1_20261209T232908Z,single_agent_llm,spider1,spider1_dev_000166,car_1,executed,,result mismatch,,"SELECT T2.Model, MAX(T1.Horsepower) AS MaxHorsepower
+FROM cars_data AS T1
+JOIN car_names AS T2 ON T1.Id = T2.MakeId
+WHERE T1.Cylinders = 4;"
+single_agent_llm_spider1_20261209T232908Z,single_agent_llm,spider1,spider1_dev_000168,car_1,executed,,result mismatch,,"SELECT 
+    cd.Id, 
+    cn.MakeId, 
+    cn.Model 
+FROM 
+    cars_data cd 
+JOIN 
+    car_names cn ON cd.Id = cn.MakeId 
+WHERE 
+    cd.Horsepower != (SELECT MIN(Horsepower) FROM cars_data) 
+    AND cd.Cylinders < 4;"
+single_agent_llm_spider1_20261209T232908Z,single_agent_llm,spider1,spider1_dev_000171,car_1,executed,,result mismatch,,"SELECT T2.Model 
+FROM cars_data AS T1 
+JOIN car_names AS T2 ON T1.Id = T2.MakeId 
+WHERE T1.Weight < 3500 AND T2.Make NOT IN (SELECT Model FROM model_list WHERE Maker = (SELECT Id FROM car_makers WHERE Maker = 'ford'))"
+single_agent_llm_spider1_20261209T232908Z,single_agent_llm,spider1,spider1_dev_000172,car_1,executed,,result mismatch,,"SELECT DISTINCT car_names.Model 
+FROM car_names 
+JOIN cars_data ON car_names.MakeId = cars_data.Id 
+JOIN model_list ON car_names.Model = model_list.Model 
+WHERE cars_data.Weight < 3500 AND model_list.Maker != 'ford'"
+single_agent_llm_spider1_20261209T232908Z,single_agent_llm,spider1,spider1_dev_000175,car_1,executed,,result mismatch,,"SELECT T1.maker, COUNT(*) AS model_count
+FROM car_makers AS T1
+JOIN model_list AS T2 ON T1.id = T2.maker
+GROUP BY T1.maker
+HAVING COUNT(*) >= 2 AND COUNT(DISTINCT T1.maker) > 3;"
+single_agent_llm_spider1_20261209T232908Z,single_agent_llm,spider1,spider1_dev_000176,car_1,executed,,result mismatch,,"SELECT m.Id, m.Maker
+FROM car_makers m
+JOIN model_list ml ON m.Id = ml.Maker
+JOIN cars_data cd ON ml.ModelId = cd.Id
+GROUP BY m.Id, m.Maker
+HAVING COUNT(ml.Model) >= 2 AND COUNT(cd.Id) > 3;"
+single_agent_llm_spider1_20261209T232908Z,single_agent_llm,spider1,spider1_dev_000177,car_1,executed,,result mismatch,,"SELECT c.CountryId, c.CountryName
+FROM countries c
+JOIN car_makers cm ON c.CountryId = cm.Country
+WHERE cm.Id IN (
+    SELECT m.Maker
+    FROM model_list m
+    WHERE m.Model = 'fiat'
+)
+GROUP BY c.CountryId, c.CountryName
+HAVING COUNT(cm.Id) > 3;"
+single_agent_llm_spider1_20261209T232908Z,single_agent_llm,spider1,spider1_dev_000178,car_1,executed,,result mismatch,,"SELECT DISTINCT c.CountryId, c.CountryName
+FROM countries c
+JOIN car_makers cm ON c.CountryId = cm.Country
+WHERE (
+    SELECT COUNT(*) FROM car_makers WHERE Country = cm.Country > 3
+) OR EXISTS (
+    SELECT 1 FROM model_list ml JOIN car_names cn ON ml.ModelId = cn.MakeId WHERE ml.Maker = (SELECT Id FROM car_makers WHERE Maker = 'fiat')
+);"
+single_agent_llm_spider1_20261209T232908Z,single_agent_llm,spider1,spider1_dev_000180,flight_2,executed,,result mismatch,,SELECT Country FROM airlines WHERE Airline = 'Jetblue Airways';
+single_agent_llm_spider1_20261209T232908Z,single_agent_llm,spider1,spider1_dev_000182,flight_2,executed,,result mismatch,,SELECT Abbreviation FROM airlines WHERE Airline = 'Jetblue Airways';
+single_agent_llm_spider1_20261209T232908Z,single_agent_llm,spider1,spider1_dev_000225,flight_2,executed,,result mismatch,,"SELECT DestAirport 
+FROM flights 
+GROUP BY DestAirport 
+ORDER BY COUNT(*) DESC 
+LIMIT 1;"
+single_agent_llm_spider1_20261209T232908Z,single_agent_llm,spider1,spider1_dev_000226,flight_2,executed,,result mismatch,,"SELECT DestAirport 
+FROM flights 
+GROUP BY DestAirport 
+ORDER BY COUNT(*) DESC 
+LIMIT 1;"
+single_agent_llm_spider1_20261209T232908Z,single_agent_llm,spider1,spider1_dev_000227,flight_2,executed,,result mismatch,,"SELECT SourceAirport, COUNT(*) AS FlightCount
+FROM flights
+GROUP BY SourceAirport
+ORDER BY FlightCount ASC
+LIMIT 1;"
+single_agent_llm_spider1_20261209T232908Z,single_agent_llm,spider1,spider1_dev_000229,flight_2,executed,,result mismatch,,"SELECT a.Airline, a.Abbreviation, COUNT(f.FlightNo) AS FlightCount
+FROM airlines a
+JOIN flights f ON a.uid = f.Airline
+GROUP BY a.Airline, a.Abbreviation
+ORDER BY FlightCount DESC
+LIMIT 1;"
+single_agent_llm_spider1_20261209T232908Z,single_agent_llm,spider1,spider1_dev_000230,flight_2,executed,,result mismatch,,"SELECT a.Airline, COUNT(f.FlightNo) AS FlightCount
+FROM airlines a
+JOIN flights f ON a.uid = f.Airline
+GROUP BY a.Airline
+ORDER BY FlightCount DESC
+LIMIT 1;"
+single_agent_llm_spider1_20261209T232908Z,single_agent_llm,spider1,spider1_dev_000231,flight_2,executed,,result mismatch,,"SELECT a.Abbreviation, a.Country
+FROM airlines a
+JOIN flights f ON a.uid = f.Airline
+GROUP BY a.uid
+ORDER BY COUNT(f.FlightNo) ASC
+LIMIT 1;"
+single_agent_llm_spider1_20261209T232908Z,single_agent_llm,spider1,spider1_dev_000232,flight_2,executed,,result mismatch,,"SELECT T1.Abbreviation, T1.Country 
+FROM airlines AS T1 
+JOIN flights AS T2 ON T1.uid = T2.Airline 
+GROUP BY T1.uid 
+ORDER BY COUNT(*) ASC 
+LIMIT 1;"
+single_agent_llm_spider1_20261209T232908Z,single_agent_llm,spider1,spider1_dev_000241,flight_2,executed,,result mismatch,,"SELECT a.Airline, a.Abbreviation, COUNT(f.FlightNo) AS FlightCount
+FROM airlines a
+JOIN flights f ON a.uid = f.Airline
+GROUP BY a.Airline, a.Abbreviation
+HAVING FlightCount >= 10;"
+single_agent_llm_spider1_20261209T232908Z,single_agent_llm,spider1,spider1_dev_000242,flight_2,executed,,result mismatch,,"SELECT a.Airline, a.Abbreviation, COUNT(f.FlightNo) AS FlightCount
+FROM airlines a
+JOIN flights f ON a.uid = f.Airline
+GROUP BY a.Airline, a.Abbreviation
+HAVING FlightCount >= 10;"
+single_agent_llm_spider1_20261209T232908Z,single_agent_llm,spider1,spider1_dev_000243,flight_2,executed,,result mismatch,,"SELECT a.Airline, a.Abbreviation, COUNT(f.FlightNo) AS FlightCount
+FROM airlines a
+JOIN flights f ON a.uid = f.Airline
+GROUP BY a.Airline, a.Abbreviation
+HAVING FlightCount < 200;"
+single_agent_llm_spider1_20261209T232908Z,single_agent_llm,spider1,spider1_dev_000244,flight_2,executed,,result mismatch,,"SELECT a.Airline, a.Abbreviation, COUNT(f.FlightNo) AS FlightCount
+FROM airlines a
+JOIN flights f ON a.uid = f.Airline
+GROUP BY a.Airline, a.Abbreviation
+HAVING FlightCount < 200;"
+single_agent_llm_spider1_20261209T232908Z,single_agent_llm,spider1,spider1_dev_000287,employee_hire_evaluation,executed,,result mismatch,,"SELECT s.Name, COUNT(h.Employee_ID) AS Number_of_Employees_Hired
+FROM shop s
+LEFT JOIN hiring h ON s.Shop_ID = h.Shop_ID
+GROUP BY s.Name;"
+single_agent_llm_spider1_20261209T232908Z,single_agent_llm,spider1,spider1_dev_000311,cre_Doc_Template_Mgt,executed,,result mismatch,,"SELECT T.Template_ID, T.Template_Type_Code 
+FROM Templates AS T 
+JOIN Documents AS D ON T.Template_ID = D.Template_ID 
+GROUP BY T.Template_ID, T.Template_Type_Code 
+ORDER BY COUNT(*) DESC 
+LIMIT 1;"
+single_agent_llm_spider1_20261209T232908Z,single_agent_llm,spider1,spider1_dev_000312,cre_Doc_Template_Mgt,executed,,result mismatch,,"SELECT T.Template_ID, T.Template_Type_Code 
+FROM Templates AS T 
+JOIN Documents AS D ON T.Template_ID = D.Template_ID 
+GROUP BY T.Template_ID, T.Template_Type_Code 
+ORDER BY COUNT(*) DESC 
+LIMIT 1;"
+single_agent_llm_spider1_20261209T232908Z,single_agent_llm,spider1,spider1_dev_000344,cre_Doc_Template_Mgt,executed,,result mismatch,,"SELECT Template_Type_Code 
+FROM Templates 
+GROUP BY Template_Type_Code 
+ORDER BY COUNT(*) DESC 
+LIMIT 1;"
+single_agent_llm_spider1_20261209T232908Z,single_agent_llm,spider1,spider1_dev_000345,cre_Doc_Template_Mgt,executed,,result mismatch,,"SELECT Template_Type_Code 
+FROM Ref_Template_Types 
+WHERE Template_Type_Code NOT IN (SELECT Template_Type_Code FROM Templates);"
+single_agent_llm_spider1_20261209T232908Z,single_agent_llm,spider1,spider1_dev_000346,cre_Doc_Template_Mgt,executed,,result mismatch,,"SELECT Template_Type_Code 
+FROM Ref_Template_Types 
+WHERE Template_Type_Code NOT IN (SELECT Template_Type_Code FROM Templates);"
+single_agent_llm_spider1_20261209T232908Z,single_agent_llm,spider1,spider1_dev_000354,cre_Doc_Template_Mgt,executed,,result mismatch,,"SELECT DISTINCT Document_Description 
+FROM Documents;"
+single_agent_llm_spider1_20261209T232908Z,single_agent_llm,spider1,spider1_dev_000356,cre_Doc_Template_Mgt,executed,,result mismatch,,"SELECT Template_ID 
+FROM Templates 
+WHERE Template_Details = 'Presentation';"
+single_agent_llm_spider1_20261209T232908Z,single_agent_llm,spider1,spider1_dev_000361,cre_Doc_Template_Mgt,executed,,result mismatch,,"SELECT Other_Details 
+FROM Paragraphs 
+WHERE Paragraph_Text = 'Korea ';"
+single_agent_llm_spider1_20261209T232908Z,single_agent_llm,spider1,spider1_dev_000362,cre_Doc_Template_Mgt,executed,,result mismatch,,"SELECT Paragraph_Text 
+FROM Paragraphs 
+WHERE Paragraph_Text LIKE '%Korea%';"
+single_agent_llm_spider1_20261209T232908Z,single_agent_llm,spider1,spider1_dev_000369,cre_Doc_Template_Mgt,executed,,result mismatch,,"SELECT 
+    d.Document_ID, 
+    d.Document_Name, 
+    COUNT(p.Paragraph_ID) AS Number_of_Paragraphs
+FROM 
+    Documents d
+LEFT JOIN 
+    Paragraphs p ON d.Document_ID = p.Document_ID
+GROUP BY 
+    d.Document_ID, 
+    d.Document_Name;"
+single_agent_llm_spider1_20261209T232908Z,single_agent_llm,spider1,spider1_dev_000370,cre_Doc_Template_Mgt,executed,,result mismatch,,"SELECT 
+    d.Document_ID, 
+    d.Document_Name, 
+    COUNT(p.Paragraph_ID) AS Paragraph_Count
+FROM 
+    Documents d
+LEFT JOIN 
+    Paragraphs p ON d.Document_ID = p.Document_ID
+GROUP BY 
+    d.Document_ID, 
+    d.Document_Name;"
+single_agent_llm_spider1_20261209T232908Z,single_agent_llm,spider1,spider1_dev_000379,cre_Doc_Template_Mgt,executed,,result mismatch,,"SELECT Document_ID 
+FROM Paragraphs 
+WHERE Paragraph_Text IN ('Brazil', 'Ireland');"
+single_agent_llm_spider1_20261209T232908Z,single_agent_llm,spider1,spider1_dev_000380,cre_Doc_Template_Mgt,executed,,result mismatch,,"SELECT Document_ID 
+FROM Paragraphs 
+WHERE Paragraph_Text LIKE '%Brazil%' AND Paragraph_Text LIKE '%Ireland%';"
+single_agent_llm_spider1_20261209T232908Z,single_agent_llm,spider1,spider1_dev_000387,course_teach,executed,,result mismatch,,SELECT Name FROM teacher WHERE Hometown != 'Little Lever Urban District';
+single_agent_llm_spider1_20261209T232908Z,single_agent_llm,spider1,spider1_dev_000388,course_teach,executed,,result mismatch,,SELECT Name FROM teacher WHERE Hometown != 'Little Lever Urban District';
+single_agent_llm_spider1_20261209T232908Z,single_agent_llm,spider1,spider1_dev_000395,course_teach,executed,,result mismatch,,"SELECT Hometown, COUNT(*) AS Count
+FROM teacher
+GROUP BY Hometown
+ORDER BY Count DESC
+LIMIT 1;"
+single_agent_llm_spider1_20261209T232908Z,single_agent_llm,spider1,spider1_dev_000396,course_teach,executed,,result mismatch,,"SELECT Hometown, COUNT(*) AS Count
+FROM teacher
+GROUP BY Hometown
+ORDER BY Count DESC
+LIMIT 1;"
+single_agent_llm_spider1_20261209T232908Z,single_agent_llm,spider1,spider1_dev_000420,museum_visit,executed,,result mismatch,,"SELECT v.ID, v.Name, v.Level_of_membership
+FROM visitor v
+JOIN visit vt ON v.ID = vt.visitor_ID
+GROUP BY v.ID, v.Name, v.Level_of_membership
+ORDER BY SUM(vt.Total_spent) DESC
+LIMIT 1;"
+single_agent_llm_spider1_20261209T232908Z,single_agent_llm,spider1,spider1_dev_000427,museum_visit,executed,,result mismatch,,"SELECT COUNT(DISTINCT visitor_ID)
+FROM visit
+WHERE Museum_ID NOT IN (
+    SELECT Museum_ID
+    FROM museum
+    WHERE Open_Year > '2010'
+);"
+single_agent_llm_spider1_20261209T232908Z,single_agent_llm,spider1,spider1_dev_000439,wta_1,executed,,result mismatch,,SELECT MAX(loser_rank) AS highest_loser_rank FROM matches;
+single_agent_llm_spider1_20261209T232908Z,single_agent_llm,spider1,spider1_dev_000446,wta_1,executed,,result mismatch,,"SELECT tourney_name 
+FROM matches 
+GROUP BY tourney_id 
+HAVING COUNT(*) > 10;"
+single_agent_llm_spider1_20261209T232908Z,single_agent_llm,spider1,spider1_dev_000448,wta_1,execution_error,no such column: p1.winner_name,,"This is the same SQL as an earlier attempt that already failed. Do not repeat it: change the tables, joins or functions involved. Database error: no such column: p1.winner_name","SELECT DISTINCT p1.winner_name
+FROM matches m1
+JOIN players p1 ON m1.winner_id = p1.player_id
+WHERE m1.year = 2013
+INTERSECT
+SELECT DISTINCT p1.winner_name
+FROM matches m2
+JOIN players p1 ON m2.winner_id = p1.player_id
+WHERE m2.year = 2016;"
+single_agent_llm_spider1_20261209T232908Z,single_agent_llm,spider1,spider1_dev_000451,wta_1,executed,,result mismatch,,"SELECT p.country_code, p.first_name
+FROM players p
+JOIN matches m ON p.player_id = m.winner_id
+WHERE m.tourney_name IN ('WTA Championships', 'Australian Open')
+GROUP BY p.player_id, p.country_code, p.first_name
+HAVING COUNT(DISTINCT m.tourney_name) = 2;"
+single_agent_llm_spider1_20261209T232908Z,single_agent_llm,spider1,spider1_dev_000452,wta_1,executed,,result mismatch,,"SELECT p.first_name, p.country_code
+FROM players p
+JOIN matches m ON p.player_id = m.winner_id
+WHERE m.tourney_name IN ('WTA Championships', 'Australian Open')
+GROUP BY p.player_id
+HAVING COUNT(DISTINCT m.tourney_name) = 2;"
+single_agent_llm_spider1_20261209T232908Z,single_agent_llm,spider1,spider1_dev_000456,wta_1,executed,,result mismatch,,"SELECT first_name || ' ' || last_name AS full_name
+FROM players
+ORDER BY birth_date;"
+single_agent_llm_spider1_20261209T232908Z,single_agent_llm,spider1,spider1_dev_000459,wta_1,executed,,result mismatch,,"SELECT p.first_name, p.last_name, p.country_code
+FROM players p
+JOIN rankings r ON p.player_id = r.player_id
+GROUP BY p.player_id
+ORDER BY SUM(r.tours) DESC
+LIMIT 1;"
+single_agent_llm_spider1_20261209T232908Z,single_agent_llm,spider1,spider1_dev_000460,wta_1,executed,,result mismatch,,"SELECT p.first_name, p.country_code
+FROM players p
+JOIN rankings r ON p.player_id = r.player_id
+GROUP BY p.player_id
+ORDER BY SUM(r.tours) DESC
+LIMIT 1;"
+single_agent_llm_spider1_20261209T232908Z,single_agent_llm,spider1,spider1_dev_000463,wta_1,executed,,result mismatch,,"SELECT p.first_name, p.last_name, r.ranking_points
+FROM players p
+JOIN matches m ON p.player_id = m.winner_id
+JOIN (
+    SELECT winner_id, COUNT(*) AS win_count
+    FROM matches
+    GROUP BY winner_id
+) w ON p.player_id = w.winner_id
+JOIN rankings r ON p.player_id = r.player_id
+WHERE w.win_count = (
+    SELECT MAX(win_count)
+    FROM (
+        SELECT winner_id, COUNT(*) AS win_count
+        FROM matches
+        GROUP BY winner_id
+    )
+);"
+single_agent_llm_spider1_20261209T232908Z,single_agent_llm,spider1,spider1_dev_000464,wta_1,executed,,result mismatch,,"SELECT p.first_name, p.last_name, SUM(r.ranking_points) AS total_rank_points
+FROM players p
+JOIN matches m ON p.player_id = m.winner_id
+JOIN rankings r ON p.player_id = r.player_id
+GROUP BY p.player_id
+ORDER BY COUNT(m.match_num) DESC
+LIMIT 1;"
+single_agent_llm_spider1_20261209T232908Z,single_agent_llm,spider1,spider1_dev_000465,wta_1,executed,,result mismatch,,"SELECT p.first_name, p.last_name
+FROM players p
+JOIN matches m ON p.player_id = m.winner_id
+JOIN rankings r ON p.player_id = r.player_id AND r.ranking_date = (SELECT MAX(ranking_date) FROM rankings WHERE player_id = p.player_id)
+WHERE m.tourney_name = 'Australian Open'
+ORDER BY r.ranking_points DESC
+LIMIT 1;"
+single_agent_llm_spider1_20261209T232908Z,single_agent_llm,spider1,spider1_dev_000466,wta_1,executed,,result mismatch,,"SELECT p.first_name, p.last_name
+FROM players p
+JOIN matches m ON p.player_id = m.winner_id
+JOIN rankings r ON p.player_id = r.player_id AND r.ranking_date = (
+    SELECT MAX(r2.ranking_date)
+    FROM rankings r2
+    WHERE r2.player_id = p.player_id
+)
+WHERE m.tourney_name = 'Australian Open'
+ORDER BY r.ranking_points DESC
+LIMIT 1;"
+single_agent_llm_spider1_20261209T232908Z,single_agent_llm,spider1,spider1_dev_000468,wta_1,executed,,result mismatch,,"SELECT 
+    winner_name, 
+    loser_name, 
+    minutes
+FROM 
+    matches
+ORDER BY 
+    minutes DESC
+LIMIT 1;"
+single_agent_llm_spider1_20261209T232908Z,single_agent_llm,spider1,spider1_dev_000469,wta_1,executed,,result mismatch,,"SELECT p.player_id, p.first_name, AVG(r.ranking) AS average_ranking
+FROM players p
+JOIN rankings r ON p.player_id = r.player_id
+GROUP BY p.player_id, p.first_name;"
+single_agent_llm_spider1_20261209T232908Z,single_agent_llm,spider1,spider1_dev_000470,wta_1,executed,,result mismatch,,"SELECT p.first_name, AVG(r.ranking) AS average_ranking
+FROM players p
+JOIN rankings r ON p.player_id = r.player_id
+GROUP BY p.player_id, p.first_name;"
+single_agent_llm_spider1_20261209T232908Z,single_agent_llm,spider1,spider1_dev_000471,wta_1,executed,,result mismatch,,"SELECT p.player_id, p.first_name, SUM(r.ranking_points) AS total_ranking_points
+FROM players p
+JOIN rankings r ON p.player_id = r.player_id
+GROUP BY p.player_id, p.first_name;"
+single_agent_llm_spider1_20261209T232908Z,single_agent_llm,spider1,spider1_dev_000472,wta_1,executed,,result mismatch,,"SELECT p.first_name, SUM(r.ranking_points) AS total_ranking_points
+FROM players p
+JOIN rankings r ON p.player_id = r.player_id
+GROUP BY p.player_id, p.first_name;"
+single_agent_llm_spider1_20261209T232908Z,single_agent_llm,spider1,spider1_dev_000483,wta_1,executed,,result mismatch,,"SELECT p.first_name, p.last_name, r.ranking
+FROM players p
+JOIN matches m ON p.player_id = m.winner_id
+JOIN rankings r ON p.player_id = r.player_id
+ORDER BY p.birth_date DESC, r.ranking ASC
+LIMIT 3;"
+single_agent_llm_spider1_20261209T232908Z,single_agent_llm,spider1,spider1_dev_000484,wta_1,executed,,result mismatch,,"SELECT p.first_name, p.last_name, r.ranking
+FROM players p
+JOIN matches m ON p.player_id = m.winner_id
+JOIN rankings r ON p.player_id = r.player_id
+ORDER BY p.birth_date DESC, r.ranking ASC
+LIMIT 3;"
+single_agent_llm_spider1_20261209T232908Z,single_agent_llm,spider1,spider1_dev_000485,wta_1,executed,,result mismatch,,"SELECT COUNT(DISTINCT winner_id)
+FROM matches
+WHERE round = 'W' AND winner_hand = 'L';"
+single_agent_llm_spider1_20261209T232908Z,single_agent_llm,spider1,spider1_dev_000493,battle_death,executed,,result mismatch,,"SELECT name, date, result FROM battle;"
+single_agent_llm_spider1_20261209T232908Z,single_agent_llm,spider1,spider1_dev_000500,battle_death,executed,,result mismatch,,"SELECT d.caused_by_ship_id, s.name 
+FROM death d 
+JOIN ship s ON d.caused_by_ship_id = s.id 
+GROUP BY d.caused_by_ship_id, s.name 
+ORDER BY SUM(d.injured) DESC 
+LIMIT 1;"
+single_agent_llm_spider1_20261209T232908Z,single_agent_llm,spider1,spider1_dev_000526,student_transcripts_tracking,executed,,result mismatch,,"SELECT course_name, course_id 
+FROM Courses 
+WHERE course_id NOT IN (
+    SELECT course_id 
+    FROM Sections 
+    GROUP BY course_id 
+    HAVING COUNT(section_id) >= 2
+);"
+single_agent_llm_spider1_20261209T232908Z,single_agent_llm,spider1,spider1_dev_000531,student_transcripts_tracking,executed,,result mismatch,,"SELECT department_description 
+FROM Departments 
+WHERE department_name LIKE '%the computer%';"
+single_agent_llm_spider1_20261209T232908Z,single_agent_llm,spider1,spider1_dev_000536,student_transcripts_tracking,executed,,result mismatch,,"SELECT s.first_name, s.middle_name, s.last_name
+FROM Students s
+JOIN Student_Enrolment se ON s.student_id = se.student_id
+JOIN Degree_Programs dp ON se.degree_program_id = dp.degree_program_id
+WHERE dp.degree_summary_name = 'Bachelors';"
+single_agent_llm_spider1_20261209T232908Z,single_agent_llm,spider1,spider1_dev_000537,student_transcripts_tracking,executed,,result mismatch,,"SELECT dp.degree_summary_name, COUNT(se.student_id) AS student_count
+FROM Degree_Programs dp
+JOIN Student_Enrolment se ON dp.degree_program_id = se.degree_program_id
+GROUP BY dp.degree_summary_name
+ORDER BY student_count DESC
+LIMIT 1;"
+single_agent_llm_spider1_20261209T232908Z,single_agent_llm,spider1,spider1_dev_000538,student_transcripts_tracking,executed,,result mismatch,,"SELECT dp.degree_summary_name, COUNT(se.student_id) AS student_count
+FROM Degree_Programs dp
+JOIN Student_Enrolment se ON dp.degree_program_id = se.degree_program_id
+GROUP BY dp.degree_summary_name
+ORDER BY student_count DESC
+LIMIT 1;"
+single_agent_llm_spider1_20261209T232908Z,single_agent_llm,spider1,spider1_dev_000541,student_transcripts_tracking,executed,,result mismatch,,"SELECT 
+    s.student_id, 
+    s.first_name, 
+    s.middle_name, 
+    s.last_name, 
+    COUNT(se.student_enrolment_id) AS number_of_enrollments
+FROM 
+    Students s
+JOIN 
+    Student_Enrolment se ON s.student_id = se.student_id
+GROUP BY 
+    s.student_id, 
+    s.first_name, 
+    s.middle_name, 
+    s.last_name
+ORDER BY 
+    number_of_enrollments DESC
+LIMIT 1;"
+single_agent_llm_spider1_20261209T232908Z,single_agent_llm,spider1,spider1_dev_000542,student_transcripts_tracking,executed,,result mismatch,,"SELECT 
+    s.first_name, 
+    s.middle_name, 
+    s.last_name, 
+    s.student_id, 
+    COUNT(se.student_enrolment_id) AS number_of_enrollments
+FROM 
+    Students s
+JOIN 
+    Student_Enrolment se ON s.student_id = se.student_id
+GROUP BY 
+    s.student_id
+ORDER BY 
+    number_of_enrollments DESC
+LIMIT 1;"
+single_agent_llm_spider1_20261209T232908Z,single_agent_llm,spider1,spider1_dev_000547,student_transcripts_tracking,executed,,result mismatch,,"SELECT c.course_name, COUNT(*) AS enrollment_count
+FROM Courses c
+JOIN Student_Enrolment_Courses sec ON c.course_id = sec.course_id
+GROUP BY c.course_id
+ORDER BY enrollment_count DESC
+LIMIT 1;"
+single_agent_llm_spider1_20261209T232908Z,single_agent_llm,spider1,spider1_dev_000548,student_transcripts_tracking,executed,,result mismatch,,"SELECT c.course_name
+FROM Courses c
+JOIN Student_Enrolment_Courses sec ON c.course_id = sec.course_id
+GROUP BY c.course_id, c.course_name
+ORDER BY COUNT(sec.student_enrolment_id) DESC
+LIMIT 1;"
+single_agent_llm_spider1_20261209T232908Z,single_agent_llm,spider1,spider1_dev_000549,student_transcripts_tracking,executed,,result mismatch,,"SELECT s.last_name
+FROM Students s
+JOIN Addresses a ON s.current_address_id = a.address_id
+WHERE a.state_province_county = 'North Carolina'
+AND s.student_id NOT IN (
+    SELECT se.student_id
+    FROM Student_Enrolment se
+);"
+single_agent_llm_spider1_20261209T232908Z,single_agent_llm,spider1,spider1_dev_000550,student_transcripts_tracking,executed,,result mismatch,,"SELECT last_name 
+FROM Students 
+WHERE current_address_id IN (
+    SELECT address_id 
+    FROM Addresses 
+    WHERE state_province_county = 'North Carolina'
+) AND student_id NOT IN (
+    SELECT student_id 
+    FROM Student_Enrolment
+);"
+single_agent_llm_spider1_20261209T232908Z,single_agent_llm,spider1,spider1_dev_000554,student_transcripts_tracking,executed,,result mismatch,,"SELECT cell_mobile_number 
+FROM Students 
+WHERE first_name = 'Timmothy' AND last_name = 'Ward';"
+single_agent_llm_spider1_20261209T232908Z,single_agent_llm,spider1,spider1_dev_000560,student_transcripts_tracking,executed,,result mismatch,,"SELECT first_name, middle_name, last_name 
+FROM Students 
+WHERE permanent_address_id != current_address_id;"
+single_agent_llm_spider1_20261209T232908Z,single_agent_llm,spider1,spider1_dev_000561,student_transcripts_tracking,executed,,result mismatch,,"SELECT a.address_id, a.line_1, a.line_2, a.line_3
+FROM Addresses a
+JOIN Students s ON a.address_id = s.current_address_id
+GROUP BY a.address_id, a.line_1, a.line_2, a.line_3
+ORDER BY COUNT(s.student_id) DESC
+LIMIT 1;"
+single_agent_llm_spider1_20261209T232908Z,single_agent_llm,spider1,spider1_dev_000572,student_transcripts_tracking,executed,,result mismatch,,"SELECT course_id, student_enrolment_id, COUNT(*) AS transcript_count
+FROM Student_Enrolment_Courses
+JOIN Transcript_Contents ON Student_Enrolment_Courses.student_course_id = Transcript_Contents.student_course_id
+GROUP BY course_id, student_enrolment_id
+ORDER BY transcript_count DESC
+LIMIT 1;"
+single_agent_llm_spider1_20261209T232908Z,single_agent_llm,spider1,spider1_dev_000575,student_transcripts_tracking,executed,,result mismatch,,"SELECT semester_id, semester_name 
+FROM Semesters 
+WHERE semester_id IN (
+    SELECT semester_id 
+    FROM Student_Enrolment 
+    WHERE degree_program_id = 12 -- Master
+) AND semester_id IN (
+    SELECT semester_id 
+    FROM Student_Enrolment 
+    WHERE degree_program_id = 4 -- Bachelor
+);"
+single_agent_llm_spider1_20261209T232908Z,single_agent_llm,spider1,spider1_dev_000576,student_transcripts_tracking,executed,,result mismatch,,"SELECT semester_id
+FROM Student_Enrolment
+WHERE degree_program_id IN (
+    SELECT degree_program_id
+    FROM Degree_Programs
+    WHERE degree_summary_name IN ('Master', 'Bachelor')
+)
+GROUP BY semester_id
+HAVING COUNT(DISTINCT degree_program_id) = 2;"
+single_agent_llm_spider1_20261209T232908Z,single_agent_llm,spider1,spider1_dev_000578,student_transcripts_tracking,executed,,result mismatch,,"SELECT DISTINCT a.address_id, a.line_1, a.line_2, a.line_3, a.city, a.zip_postcode, a.state_province_county, a.country, a.other_address_details
+FROM Addresses a
+JOIN Students s ON a.address_id = s.current_address_id OR a.address_id = s.permanent_address_id;"
+single_agent_llm_spider1_20261209T232908Z,single_agent_llm,spider1,spider1_dev_000580,student_transcripts_tracking,executed,,result mismatch,,"SELECT other_student_details 
+FROM Students 
+ORDER BY last_name DESC, first_name DESC;"
+single_agent_llm_spider1_20261209T232908Z,single_agent_llm,spider1,spider1_dev_000583,student_transcripts_tracking,executed,,result mismatch,,"SELECT first_name 
+FROM Students 
+WHERE permanent_address_id IN (
+    SELECT address_id 
+    FROM Addresses 
+    WHERE country = 'Haiti'
+) OR cell_mobile_number = '09700166582';"
+single_agent_llm_spider1_20261209T232908Z,single_agent_llm,spider1,spider1_dev_000584,student_transcripts_tracking,executed,,result mismatch,,"SELECT first_name 
+FROM Students 
+WHERE permanent_address_id IN (
+    SELECT address_id 
+    FROM Addresses 
+    WHERE country = 'Haiti'
+) OR cell_mobile_number = '09700166582';"
+single_agent_llm_spider1_20261209T232908Z,single_agent_llm,spider1,spider1_dev_000613,tvshow,executed,,result mismatch,,SELECT Episode FROM TV_series ORDER BY Rating DESC;
+single_agent_llm_spider1_20261209T232908Z,single_agent_llm,spider1,spider1_dev_000629,tvshow,executed,,result mismatch,,"SELECT T1.Production_code, T2.series_name 
+FROM Cartoon AS T1 
+JOIN TV_Channel AS T2 ON T1.Channel = T2.id 
+ORDER BY T1.Original_air_date DESC 
+LIMIT 1;"
+single_agent_llm_spider1_20261209T232908Z,single_agent_llm,spider1,spider1_dev_000635,tvshow,executed,,result mismatch,,"SELECT Country 
+FROM TV_Channel 
+WHERE id NOT IN (
+    SELECT Channel 
+    FROM Cartoon 
+    WHERE Written_by = 'Todd Casey'
+);"
+single_agent_llm_spider1_20261209T232908Z,single_agent_llm,spider1,spider1_dev_000636,tvshow,executed,,result mismatch,,"SELECT DISTINCT Country 
+FROM TV_Channel 
+WHERE id NOT IN (
+    SELECT Channel 
+    FROM Cartoon 
+    WHERE Written_by = 'Todd Casey'
+);"
+single_agent_llm_spider1_20261209T232908Z,single_agent_llm,spider1,spider1_dev_000637,tvshow,executed,,result mismatch,,"SELECT DISTINCT ""TV_Channel"".""series_name"", ""TV_Channel"".""Country""
+FROM ""Cartoon""
+JOIN ""TV_Channel"" ON ""Cartoon"".""Channel"" = ""TV_Channel"".""id""
+WHERE ""Cartoon"".""Directed_by"" IN ('Ben Jones', 'Michael Chang');"
+single_agent_llm_spider1_20261209T232908Z,single_agent_llm,spider1,spider1_dev_000642,tvshow,executed,,result mismatch,,SELECT id FROM TV_Channel GROUP BY id HAVING COUNT(id) > 2;
+single_agent_llm_spider1_20261209T232908Z,single_agent_llm,spider1,spider1_dev_000675,poker_player,executed,,result mismatch,,"SELECT Nationality, COUNT(*) AS Count
+FROM people
+GROUP BY Nationality
+ORDER BY Count DESC
+LIMIT 1;"
+single_agent_llm_spider1_20261209T232908Z,single_agent_llm,spider1,spider1_dev_000698,voter_1,executed,,result mismatch,,"SELECT T1.area_code, COUNT(T2.vote_id) AS vote_count
+FROM AREA_CODE_STATE AS T1
+JOIN VOTES AS T2 ON T2.state = T1.state
+GROUP BY T1.area_code
+ORDER BY vote_count DESC
+LIMIT 1;"
+single_agent_llm_spider1_20261209T232908Z,single_agent_llm,spider1,spider1_dev_000708,world_1,executed,,result mismatch,,SELECT T1.Continent FROM country AS T1 JOIN city AS T2 ON T1.Code = T2.CountryCode WHERE T2.Name = 'Anguilla';
+single_agent_llm_spider1_20261209T232908Z,single_agent_llm,spider1,spider1_dev_000709,world_1,executed,,result mismatch,,SELECT T1.Continent FROM country AS T1 JOIN city AS T2 ON T1.Code = T2.CountryCode WHERE T2.Name = 'Anguilla'
+single_agent_llm_spider1_20261209T232908Z,single_agent_llm,spider1,spider1_dev_000731,world_1,executed,,result mismatch,,"SELECT AVG(T1.GNP), SUM(T1.Population)
+FROM country AS T1
+WHERE T1.Name = 'United States';"
+single_agent_llm_spider1_20261209T232908Z,single_agent_llm,spider1,spider1_dev_000740,world_1,executed,,result mismatch,,"SELECT c.Name
+FROM country c
+JOIN (
+    SELECT CountryCode, COUNT(Language) AS LanguageCount
+    FROM countrylanguage
+    GROUP BY CountryCode
+) cl ON c.Code = cl.CountryCode
+ORDER BY cl.LanguageCount DESC
+LIMIT 1;"
+single_agent_llm_spider1_20261209T232908Z,single_agent_llm,spider1,spider1_dev_000742,world_1,executed,,result mismatch,,"SELECT c.Continent, COUNT(DISTINCT cl.Language) AS LanguageCount
+FROM country c
+JOIN countrylanguage cl ON c.Code = cl.CountryCode
+GROUP BY c.Continent
+ORDER BY LanguageCount DESC
+LIMIT 1;"
+single_agent_llm_spider1_20261209T232908Z,single_agent_llm,spider1,spider1_dev_000743,world_1,executed,,result mismatch,,"SELECT c.Continent, COUNT(DISTINCT cl.Language) AS LanguageCount
+FROM country c
+JOIN countrylanguage cl ON c.Code = cl.CountryCode
+GROUP BY c.Continent
+ORDER BY LanguageCount DESC
+LIMIT 1;"
+single_agent_llm_spider1_20261209T232908Z,single_agent_llm,spider1,spider1_dev_000745,world_1,executed,,result mismatch,,"SELECT COUNT(*) 
+FROM countrylanguage 
+WHERE Language IN ('English', 'Dutch');"
+single_agent_llm_spider1_20261209T232908Z,single_agent_llm,spider1,spider1_dev_000754,world_1,executed,,result mismatch,,"SELECT DISTINCT c.Name
+FROM country c
+JOIN countrylanguage cl ON c.Code = cl.CountryCode
+WHERE (cl.Language = 'English' AND cl.IsOfficial = 'T') OR (cl.Language = 'Dutch' AND cl.IsOfficial = 'T');"
+single_agent_llm_spider1_20261209T232908Z,single_agent_llm,spider1,spider1_dev_000755,world_1,executed,,result mismatch,,"SELECT c.Name
+FROM country c
+JOIN countrylanguage cl ON c.Code = cl.CountryCode
+WHERE cl.Language IN ('English', 'Dutch') AND cl.IsOfficial = 'T';"
+single_agent_llm_spider1_20261209T232908Z,single_agent_llm,spider1,spider1_dev_000756,world_1,executed,,result mismatch,,"SELECT T2.Language, SUM(T2.Percentage) AS TotalPercentage
+FROM country AS T1
+JOIN countrylanguage AS T2 ON T1.Code = T2.CountryCode
+WHERE T1.Continent = 'Asia'
+GROUP BY T2.Language
+ORDER BY TotalPercentage DESC
+LIMIT 1;"
+single_agent_llm_spider1_20261209T232908Z,single_agent_llm,spider1,spider1_dev_000757,world_1,executed,,result mismatch,,"SELECT Language, SUM(CASE WHEN T1.Continent = 'Asia' THEN 1 ELSE 0 END) AS AsianCount
+FROM country AS T1
+JOIN countrylanguage AS T2 ON T1.Code = T2.CountryCode
+GROUP BY Language
+ORDER BY AsianCount DESC
+LIMIT 1;"
+single_agent_llm_spider1_20261209T232908Z,single_agent_llm,spider1,spider1_dev_000764,world_1,executed,,result mismatch,,"SELECT AVG(T1.LifeExpectancy) 
+FROM country AS T1 
+JOIN countrylanguage AS T2 ON T1.Code = T2.CountryCode 
+WHERE T2.Language = 'English' AND T2.IsOfficial = 'F';"
+single_agent_llm_spider1_20261209T232908Z,single_agent_llm,spider1,spider1_dev_000765,world_1,executed,,result mismatch,,"SELECT AVG(T1.LifeExpectancy) 
+FROM country AS T1 
+JOIN countrylanguage AS T2 ON T1.Code = T2.CountryCode 
+WHERE T2.Language = 'English' AND T2.IsOfficial = 'F';"
+single_agent_llm_spider1_20261209T232908Z,single_agent_llm,spider1,spider1_dev_000769,world_1,executed,,result mismatch,,"SELECT T3.Language
+FROM country AS T1
+JOIN countrylanguage AS T2 ON T1.Code = T2.CountryCode
+JOIN countrylanguage AS T3 ON T1.Code = T3.CountryCode AND T3.IsOfficial = 'T'
+WHERE T1.HeadOfState = 'Beatrix';"
+single_agent_llm_spider1_20261209T232908Z,single_agent_llm,spider1,spider1_dev_000772,world_1,executed,,result mismatch,,SELECT Name FROM country WHERE SurfaceArea > (SELECT MAX(SurfaceArea) FROM country WHERE Continent = 'Europe')
+single_agent_llm_spider1_20261209T232908Z,single_agent_llm,spider1,spider1_dev_000773,world_1,executed,,result mismatch,,"SELECT Name 
+FROM country 
+WHERE SurfaceArea > (SELECT MAX(SurfaceArea) FROM country WHERE Continent = 'Europe');"
+single_agent_llm_spider1_20261209T232908Z,single_agent_llm,spider1,spider1_dev_000774,world_1,executed,,result mismatch,,"SELECT Name 
+FROM country 
+WHERE Continent = 'Africa' AND Population < (SELECT MIN(Population) FROM country WHERE Continent = 'Asia');"
+single_agent_llm_spider1_20261209T232908Z,single_agent_llm,spider1,spider1_dev_000777,world_1,executed,,result mismatch,,"SELECT Name 
+FROM country 
+WHERE Continent = 'Asia' AND Population > (
+    SELECT MAX(Population) 
+    FROM country 
+    WHERE Continent = 'Africa'
+);"
+single_agent_llm_spider1_20261209T232908Z,single_agent_llm,spider1,spider1_dev_000778,world_1,executed,,result mismatch,,SELECT Code FROM country WHERE Code NOT IN (SELECT CountryCode FROM countrylanguage WHERE Language = 'English')
+single_agent_llm_spider1_20261209T232908Z,single_agent_llm,spider1,spider1_dev_000779,world_1,executed,,result mismatch,,SELECT Code FROM country WHERE Code NOT IN (SELECT CountryCode FROM countrylanguage WHERE Language = 'English')
+single_agent_llm_spider1_20261209T232908Z,single_agent_llm,spider1,spider1_dev_000784,world_1,executed,,result mismatch,,"SELECT c.Name
+FROM city c
+JOIN country co ON c.CountryCode = co.Code
+JOIN countrylanguage cl ON co.Code = cl.CountryCode
+WHERE co.Continent = 'Europe' AND cl.Language = 'English' AND cl.IsOfficial = 'F';"
+single_agent_llm_spider1_20261209T232908Z,single_agent_llm,spider1,spider1_dev_000785,world_1,executed,,result mismatch,,"SELECT c.Name
+FROM city c
+JOIN country co ON c.CountryCode = co.Code
+JOIN countrylanguage cl ON co.Code = cl.CountryCode
+WHERE co.Continent = 'Europe' AND cl.Language = 'English' AND cl.IsOfficial = 'F';"
+single_agent_llm_spider1_20261209T232908Z,single_agent_llm,spider1,spider1_dev_000786,world_1,executed,,result mismatch,,"SELECT DISTINCT c.Name
+FROM city c
+JOIN country co ON c.CountryCode = co.Code
+JOIN countrylanguage cl ON co.Code = cl.CountryCode
+WHERE co.Continent = 'Asia' AND cl.Language = 'Chinese' AND cl.IsOfficial = 'T';"
+single_agent_llm_spider1_20261209T232908Z,single_agent_llm,spider1,spider1_dev_000797,world_1,execution_error,no such column: c.LifeExpectancy,,"This is the same SQL as an earlier attempt that already failed. Do not repeat it: change the tables, joins or functions involved. Database error: no such column: c.LifeExpectancy","SELECT c.GovernmentForm, SUM(c.Population) AS TotalPopulation
+FROM country c
+JOIN (
+    SELECT CountryCode
+    FROM countrylanguage
+    GROUP BY CountryCode
+    HAVING AVG(c.LifeExpectancy) > 72
+) cl ON c.Code = cl.CountryCode
+GROUP BY c.GovernmentForm;"
+single_agent_llm_spider1_20261209T232908Z,single_agent_llm,spider1,spider1_dev_000810,world_1,executed,,result mismatch,,"SELECT SUM(Population) AS TotalPopulation, AVG(SurfaceArea) AS AverageArea
+FROM country
+WHERE Continent = 'North America' AND SurfaceArea > 3000;"
+single_agent_llm_spider1_20261209T232908Z,single_agent_llm,spider1,spider1_dev_000811,world_1,executed,,result mismatch,,"SELECT SUM(Total.Population), AVG(Total.SurfaceArea)
+FROM (
+    SELECT co.Population, co.SurfaceArea
+    FROM country AS co
+    JOIN city AS ci ON co.Code = ci.CountryCode
+    WHERE co.Continent = 'North America' AND co.SurfaceArea > 3000
+) AS Total;"
+single_agent_llm_spider1_20261209T232908Z,single_agent_llm,spider1,spider1_dev_000816,world_1,executed,,result mismatch,,"SELECT c.Name AS Country, cl.Language, cl.Percentage
+FROM country c
+JOIN (
+    SELECT CountryCode, Language, Percentage,
+           ROW_NUMBER() OVER (PARTITION BY CountryCode ORDER BY Percentage DESC) AS rn
+    FROM countrylanguage
+) cl ON c.Code = cl.CountryCode AND cl.rn = 1;"
+single_agent_llm_spider1_20261209T232908Z,single_agent_llm,spider1,spider1_dev_000817,world_1,execution_error,no such column: cl.Percentage,,"This is the same SQL as an earlier attempt that already failed. Do not repeat it: change the tables, joins or functions involved. Database error: no such column: cl.Percentage","SELECT c.Code, cl.Language
+FROM country c
+JOIN (
+    SELECT CountryCode, Language, MAX(Percentage) AS MaxPercentage
+    FROM countrylanguage
+    GROUP BY CountryCode
+) cl ON c.Code = cl.CountryCode AND cl.Percentage = cl.MaxPercentage;"
+single_agent_llm_spider1_20261209T232908Z,single_agent_llm,spider1,spider1_dev_000818,world_1,executed,,result mismatch,,"SELECT COUNT(*) 
+FROM countrylanguage 
+WHERE Language = 'Spanish' AND Percentage = (SELECT MAX(Percentage) FROM countrylanguage WHERE Language = 'Spanish');"
+single_agent_llm_spider1_20261209T232908Z,single_agent_llm,spider1,spider1_dev_000819,world_1,executed,,result mismatch,,"SELECT COUNT(*) 
+FROM countrylanguage 
+WHERE Language = 'Spanish' AND Percentage >= 50;"
+single_agent_llm_spider1_20261209T232908Z,single_agent_llm,spider1,spider1_dev_000820,world_1,executed,,result mismatch,,SELECT CountryCode FROM countrylanguage WHERE Language = 'Spanish' ORDER BY Percentage DESC LIMIT 1;
+single_agent_llm_spider1_20261209T232908Z,single_agent_llm,spider1,spider1_dev_000821,world_1,executed,,result mismatch,,"SELECT CountryCode
+FROM countrylanguage
+WHERE Language = 'Spanish' AND Percentage > 50;"
+single_agent_llm_spider1_20261209T232908Z,single_agent_llm,spider1,spider1_dev_000837,orchestra,executed,,result mismatch,,"SELECT c.Name, (strftime('%Y', 'now') - strftime('%Y', c.Year_of_Work)) AS Years_Worked
+FROM conductor c
+ORDER BY Years_Worked DESC;"
+single_agent_llm_spider1_20261209T232908Z,single_agent_llm,spider1,spider1_dev_000844,orchestra,executed,,result mismatch,,"SELECT c.Name
+FROM conductor c
+JOIN orchestra o ON c.Conductor_ID = o.Conductor_ID
+GROUP BY c.Conductor_ID, c.Name
+ORDER BY COUNT(o.Orchestra_ID) DESC
+LIMIT 1;"
+single_agent_llm_spider1_20261209T232908Z,single_agent_llm,spider1,spider1_dev_000845,orchestra,executed,,result mismatch,,"SELECT c.Name
+FROM conductor c
+JOIN orchestra o ON c.Conductor_ID = o.Conductor_ID
+GROUP BY c.Conductor_ID, c.Name
+ORDER BY COUNT(o.Orchestra_ID) DESC
+LIMIT 1;"
+single_agent_llm_spider1_20261209T232908Z,single_agent_llm,spider1,spider1_dev_000851,orchestra,executed,,result mismatch,,"SELECT Major_Record_Format, COUNT(*) AS Frequency
+FROM orchestra
+GROUP BY Major_Record_Format
+ORDER BY Frequency DESC;"
+single_agent_llm_spider1_20261209T232908Z,single_agent_llm,spider1,spider1_dev_000884,network_1,executed,,result mismatch,,"SELECT h.name, COUNT(f.friend_id) AS num_friends
+FROM Highschooler h
+LEFT JOIN Friend f ON h.ID = f.student_id
+GROUP BY h.ID;"
+single_agent_llm_spider1_20261209T232908Z,single_agent_llm,spider1,spider1_dev_000885,network_1,executed,,result mismatch,,"SELECT h.name, COUNT(f.friend_id) AS friend_count
+FROM Highschooler h
+LEFT JOIN Friend f ON h.ID = f.student_id
+GROUP BY h.ID;"
+single_agent_llm_spider1_20261209T232908Z,single_agent_llm,spider1,spider1_dev_000899,network_1,executed,,result mismatch,,"SELECT student_id
+FROM Friend
+INTERSECT
+SELECT student_id
+FROM Likes;"
+single_agent_llm_spider1_20261209T232908Z,single_agent_llm,spider1,spider1_dev_000900,network_1,executed,,result mismatch,,"SELECT DISTINCT h1.name
+FROM Highschooler h1
+JOIN Friend f ON h1.ID = f.student_id
+JOIN Likes l ON h1.ID = l.student_id;"
+single_agent_llm_spider1_20261209T232908Z,single_agent_llm,spider1,spider1_dev_000901,network_1,executed,,result mismatch,,"SELECT h1.name
+FROM Highschooler h1
+JOIN Friend f ON h1.ID = f.student_id
+JOIN Likes l ON h1.ID = l.student_id
+GROUP BY h1.ID, h1.name
+HAVING COUNT(DISTINCT f.friend_id) > 0 AND COUNT(DISTINCT l.liked_id) > 0;"
+single_agent_llm_spider1_20261209T232908Z,single_agent_llm,spider1,spider1_dev_000904,network_1,executed,,result mismatch,,"SELECT H.name, COUNT(L.liked_id) AS likes_count
+FROM Highschooler H
+JOIN Likes L ON H.ID = L.student_id
+GROUP BY H.name;"
+single_agent_llm_spider1_20261209T232908Z,single_agent_llm,spider1,spider1_dev_000905,network_1,executed,,result mismatch,,"SELECT H.name, COUNT(L.liked_id) AS like_count
+FROM Highschooler H
+JOIN Likes L ON H.ID = L.student_id
+GROUP BY H.name;"
+single_agent_llm_spider1_20261209T232908Z,single_agent_llm,spider1,spider1_dev_000907,network_1,executed,,result mismatch,,"SELECT T1.name 
+FROM Highschooler AS T1 
+JOIN Likes AS T2 ON T1.ID = T2.student_id 
+GROUP BY T1.name 
+ORDER BY COUNT(T2.liked_id) DESC 
+LIMIT 1;"
+single_agent_llm_spider1_20261209T232908Z,single_agent_llm,spider1,spider1_dev_000915,network_1,executed,,result mismatch,,"SELECT AVG(H.grade) 
+FROM Highschooler H 
+JOIN Friend F ON H.ID = F.student_id;"
+single_agent_llm_spider1_20261209T232908Z,single_agent_llm,spider1,spider1_dev_000921,dog_kennels,executed,,result mismatch,,"SELECT AVG(Dogs.age) AS average_age
+FROM Dogs
+JOIN Treatments ON Dogs.dog_id = Treatments.dog_id;"
+single_agent_llm_spider1_20261209T232908Z,single_agent_llm,spider1,spider1_dev_000923,dog_kennels,executed,,result mismatch,,"SELECT DISTINCT p.professional_id, p.last_name, p.cell_number
+FROM Professionals p
+LEFT JOIN Treatments t ON p.professional_id = t.professional_id
+WHERE p.state = 'Indiana'
+OR (p.state != 'Indiana' AND (SELECT COUNT(t2.treatment_id) FROM Treatments t2 WHERE t2.professional_id = p.professional_id) > 2)"
+single_agent_llm_spider1_20261209T232908Z,single_agent_llm,spider1,spider1_dev_000924,dog_kennels,executed,,result mismatch,,"SELECT d.name 
+FROM Dogs d
+JOIN Treatments t ON d.dog_id = t.dog_id
+GROUP BY d.dog_id, d.name
+HAVING SUM(t.cost_of_treatment) <= 1000;"
+single_agent_llm_spider1_20261209T232908Z,single_agent_llm,spider1,spider1_dev_000925,dog_kennels,executed,,result mismatch,,"SELECT d.name
+FROM Dogs d
+JOIN Owners o ON d.owner_id = o.owner_id
+WHERE (SELECT SUM(t.cost_of_treatment) FROM Treatments t WHERE t.dog_id = d.dog_id) <= 1000;"
+single_agent_llm_spider1_20261209T232908Z,single_agent_llm,spider1,spider1_dev_000937,dog_kennels,executed,,result mismatch,,"SELECT o.owner_id, o.last_name, SUM(t.cost_of_treatment) AS total_spent
+FROM Owners o
+JOIN Dogs d ON o.owner_id = d.owner_id
+JOIN Treatments t ON d.dog_id = t.dog_id
+GROUP BY o.owner_id, o.last_name
+ORDER BY total_spent DESC
+LIMIT 1;"
+single_agent_llm_spider1_20261209T232908Z,single_agent_llm,spider1,spider1_dev_000940,dog_kennels,execution_error,no such column: c.dog_id,,"This is the same SQL as an earlier attempt that already failed. Do not repeat it: change the tables, joins or functions involved. Database error: no such column: c.dog_id","SELECT o.owner_id, o.zip_code, SUM(c.charge_amount) AS total_paid
+FROM Owners o
+JOIN Dogs d ON o.owner_id = d.owner_id
+JOIN Charges c ON d.dog_id = c.dog_id
+GROUP BY o.owner_id, o.zip_code
+ORDER BY total_paid DESC
+LIMIT 1;"
+single_agent_llm_spider1_20261209T232908Z,single_agent_llm,spider1,spider1_dev_000941,dog_kennels,execution_error,no such column: c.dog_id,,"This is the same SQL as an earlier attempt that already failed. Do not repeat it: change the tables, joins or functions involved. Database error: no such column: c.dog_id","SELECT o.owner_id, o.zip_code, SUM(c.charge_amount) AS total_spent
+FROM Owners o
+JOIN Dogs d ON o.owner_id = d.owner_id
+JOIN Charges c ON d.dog_id = c.dog_id
+GROUP BY o.owner_id, o.zip_code
+ORDER BY total_spent DESC
+LIMIT 1;"
+single_agent_llm_spider1_20261209T232908Z,single_agent_llm,spider1,spider1_dev_000944,dog_kennels,executed,,result mismatch,,"SELECT p.first_name, p.last_name
+FROM Professionals p
+JOIN Treatments t ON p.professional_id = t.professional_id
+WHERE t.cost_of_treatment < (SELECT AVG(cost_of_treatment) FROM Treatments);"
+single_agent_llm_spider1_20261209T232908Z,single_agent_llm,spider1,spider1_dev_000945,dog_kennels,executed,,result mismatch,,"SELECT p.first_name, p.last_name
+FROM Professionals p
+JOIN Treatments t ON p.professional_id = t.professional_id
+WHERE t.cost_of_treatment < (SELECT AVG(cost_of_treatment) FROM Treatments);"
+single_agent_llm_spider1_20261209T232908Z,single_agent_llm,spider1,spider1_dev_000950,dog_kennels,executed,,result mismatch,,"SELECT 
+    o.first_name, 
+    o.last_name, 
+    s.size_description
+FROM 
+    Owners o
+JOIN 
+    Dogs d ON o.owner_id = d.owner_id
+JOIN 
+    Sizes s ON d.size_code = s.size_code;"
+single_agent_llm_spider1_20261209T232908Z,single_agent_llm,spider1,spider1_dev_000951,dog_kennels,executed,,result mismatch,,"SELECT 
+    o.first_name, 
+    o.last_name, 
+    s.size_description
+FROM 
+    Owners o
+JOIN 
+    Dogs d ON o.owner_id = d.owner_id
+JOIN 
+    Sizes s ON d.size_code = s.size_code;"
+single_agent_llm_spider1_20261209T232908Z,single_agent_llm,spider1,spider1_dev_000954,dog_kennels,executed,,result mismatch,,"SELECT d.name, t.date_of_treatment
+FROM Dogs d
+JOIN Breeds b ON d.breed_code = b.breed_code
+JOIN Treatments t ON d.dog_id = t.dog_id
+WHERE b.breed_name IN (
+    SELECT breed_name
+    FROM Breeds
+    GROUP BY breed_name
+    HAVING COUNT(*) = 1
+)
+ORDER BY t.date_of_treatment;"
+single_agent_llm_spider1_20261209T232908Z,single_agent_llm,spider1,spider1_dev_000955,dog_kennels,executed,,result mismatch,,"SELECT d.name, t.date_of_treatment
+FROM Dogs d
+JOIN Treatments t ON d.dog_id = t.dog_id
+WHERE d.breed_code IN (
+    SELECT breed_code
+    FROM Dogs
+    GROUP BY breed_code
+    HAVING COUNT(*) = 1
+)
+ORDER BY t.date_of_treatment;"
+single_agent_llm_spider1_20261209T232908Z,single_agent_llm,spider1,spider1_dev_000960,dog_kennels,executed,,result mismatch,,"SELECT o.last_name
+FROM Owners o
+JOIN Dogs d ON o.owner_id = d.owner_id
+ORDER BY d.date_of_birth DESC
+LIMIT 1;"
+single_agent_llm_spider1_20261209T232908Z,single_agent_llm,spider1,spider1_dev_000961,dog_kennels,executed,,result mismatch,,"SELECT o.last_name
+FROM Owners o
+JOIN Dogs d ON o.owner_id = d.owner_id
+ORDER BY d.date_of_birth DESC
+LIMIT 1;"
+single_agent_llm_spider1_20261209T232908Z,single_agent_llm,spider1,spider1_dev_000976,dog_kennels,executed,,result mismatch,,SELECT MAX(cost_of_treatment) AS most_recent_treatment_cost FROM Treatments;
+single_agent_llm_spider1_20261209T232908Z,single_agent_llm,spider1,spider1_dev_000980,dog_kennels,executed,,result mismatch,,"SELECT COUNT(owner_id) 
+FROM Owners 
+WHERE owner_id NOT IN (SELECT owner_id FROM Dogs WHERE abandoned_yn = '0');"
+single_agent_llm_spider1_20261209T232908Z,single_agent_llm,spider1,spider1_dev_000981,dog_kennels,executed,,result mismatch,,"SELECT COUNT(owner_id) 
+FROM Owners 
+WHERE owner_id NOT IN (SELECT owner_id FROM Dogs WHERE date_departed IS NULL);"
+single_agent_llm_spider1_20261209T232908Z,single_agent_llm,spider1,spider1_dev_000996,dog_kennels,executed,,result mismatch,,"SELECT DISTINCT breed_name, size_description 
+FROM Breeds 
+JOIN Dogs ON Breeds.breed_code = Dogs.breed_code 
+JOIN Sizes ON Dogs.size_code = Sizes.size_code;"
+single_agent_llm_spider1_20261209T232908Z,single_agent_llm,spider1,spider1_dev_001033,real_estate_properties,executed,,result mismatch,,"SELECT property_name 
+FROM Properties 
+WHERE (property_type_code = 'House' OR property_type_code = 'Apartment') AND room_count > 1;"
