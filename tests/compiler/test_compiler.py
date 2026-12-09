@@ -247,6 +247,61 @@ class TestCompilerValidation:
         with pytest.raises(TRCCompilationError):
             COMPILER.compile(_trc("{ t | t.salary > 1 }"), "v")
 
+    def test_out_of_scope_variable_in_exists(self) -> None:
+        """A variable referenced inside an EXISTS body that is bound by a *different*
+        sibling EXISTS (not an enclosing one) must raise a scoping error."""
+        trc = (
+            "{ maker=cm.Maker, model=cn.Model, weight=cd.Weight | "
+            "car_names(cn) AND "
+            "exists cd (cars_data(cd) AND cn.MakeId = cd.Id) AND "
+            "exists ml (model_list(ml) AND cn.Model = ml.Model) AND "
+            "exists cm (car_makers(cm) AND ml.Maker = cm.Id) }"
+        )
+        with pytest.raises(TRCCompilationError) as exc_info:
+            COMPILER.compile(_trc(trc), "v")
+        assert "ml" in str(exc_info.value) and "not in scope" in str(exc_info.value)
+
+    def test_undefined_variable_in_forall(self) -> None:
+        """A variable referenced inside a FORALL body that was never introduced
+        by any range atom must raise a clear error."""
+        trc = (
+            "{ d | Department(d) AND FORALL e "
+            "(Employee(e) -> e.dept_id = ml.some_col) }"
+        )
+        with pytest.raises(TRCCompilationError) as exc_info:
+            COMPILER.compile(_trc(trc), "v")
+        assert "ml" in str(exc_info.value) and "never introduced" in str(exc_info.value)
+
+    def test_projection_var_cannot_join_due_to_nested_scope(self) -> None:
+        """A projection variable whose EXISTS references a variable from an
+        enclosing quantifier cannot be converted to a top-level JOIN, because
+        that variable is only visible inside the nested scope.  The compiler
+        must raise a clear compile error rather than generating invalid SQL."""
+        trc = (
+            "{ maker = cm.Maker, model = cn.Model | "
+            "car_names(cn) AND "
+            "exists cl (model_list(cl) AND cn.Model = cl.Model AND "
+            "exists cm (car_makers(cm) AND cl.Maker = cm.Id)) }"
+        )
+        with pytest.raises(TRCCompilationError) as exc_info:
+            COMPILER.compile(_trc(trc), "v")
+        msg = str(exc_info.value)
+        assert "cm" in msg, f"expected 'cm' in error message: {msg}"
+        assert "cannot be converted" in msg, f"expected 'cannot be converted' in: {msg}"
+        assert "cl" in msg, f"expected 'cl' in error message: {msg}"
+
+    def test_projection_var_join_with_only_top_level_vars(self) -> None:
+        """A projection variable whose EXISTS body references only variables
+        visible at the top level (the free variable or other joined vars)
+        should still be converted to a JOIN successfully."""
+        trc = (
+            "{ emp_name = t.name, dept_name = d.name | Employee(t) AND "
+            "EXISTS d (Department(d) AND d.id = t.dept_id AND d.name = 'Sales') }"
+        )
+        out = COMPILER.compile(_trc(trc), "v")
+        assert "JOIN" in out
+        assert "EXISTS" not in out
+
 class TestExecutionEquivalence:
     @pytest.mark.parametrize(
         "trc_text, gold_sql",

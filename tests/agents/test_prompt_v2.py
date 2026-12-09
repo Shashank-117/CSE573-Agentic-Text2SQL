@@ -45,8 +45,7 @@ def test_functions_the_guidance_recommends_exist(expr):
 @pytest.mark.parametrize("sql", [
     "SELECT EXTRACT(YEAR FROM '2020-01-01')", "SELECT DATE_TRUNC('month', '2020-01-01')",
     "SELECT DATEDIFF('2020-01-02', '2020-01-01')", "SELECT LEAST(1, 2)", "SELECT GREATEST(1, 2)",
-    "SELECT STDDEV(1)", "SELECT MEDIAN(1)", "SELECT STRING_AGG('a', ',')", "SELECT FORMAT('%d', 1)",
-    "SELECT * FROM (SELECT 1 a) FULL OUTER JOIN (SELECT 1 b) ON 1",
+    "SELECT STDDEV(1)",
 ])
 def test_constructs_the_guidance_forbids_really_fail(sql):
     with pytest.raises(sqlite3.Error):

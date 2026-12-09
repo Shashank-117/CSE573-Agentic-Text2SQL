@@ -6,7 +6,7 @@
 # at a time (the harness is sequential). Override via env vars.
 set -euo pipefail
 
-LLM_VENV="${LLM_VENV:-$HOME/.venvs/llama-server}"
+LLM_VENV="${LLM_VENV:-$HOME/src/Text2SQL2/.venv}"
 LLM_MODEL_DIR="${LLM_MODEL_DIR:-$HOME/models}"
 LLM_PORT="${LLM_PORT:-8080}"
 LLM_CTX="${LLM_CTX:-12288}"

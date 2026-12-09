@@ -182,7 +182,11 @@ def main() -> None:
     }, indent=2), encoding="utf-8")
 
     print(f"Run {run_id}: {len(entries)} questions, system={system.name}, evaluator={evaluator.version}")
-    runs_path = run(system, entries, evaluator, config, out_dir, resume=args.resume)
+    try:
+        runs_path = run(system, entries, evaluator, config, out_dir, resume=args.resume)
+    except KeyboardInterrupt:
+        print("\nInterrupted — stopping current problem and reporting based on what has already been evaluated.")
+        runs_path = out_dir / "runs.jsonl"
     reports = write_reports(runs_path)
 
     for summary in summarize_by_group(load_records(runs_path)):
