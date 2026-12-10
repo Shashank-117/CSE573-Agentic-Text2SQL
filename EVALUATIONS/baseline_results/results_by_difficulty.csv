@@ -1,0 +1,5 @@
+run_id,system_name,benchmark,repeat_index,difficulty,evaluated,correct,execution_accuracy
+classical_tfidf_knn_spider1_20261210T004155Z,classical_tfidf_knn,spider1,0,easy,248,55,0.2217741935483871
+classical_tfidf_knn_spider1_20261210T004155Z,classical_tfidf_knn,spider1,0,medium,446,0,0.0
+classical_tfidf_knn_spider1_20261210T004155Z,classical_tfidf_knn,spider1,0,hard,174,0,0.0
+classical_tfidf_knn_spider1_20261210T004155Z,classical_tfidf_knn,spider1,0,extra,166,0,0.0
