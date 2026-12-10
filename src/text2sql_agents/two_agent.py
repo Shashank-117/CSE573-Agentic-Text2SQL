@@ -1236,7 +1236,6 @@ class TwoAgentSystem:
                 combined_attempt.parsed_trc_json = combined_json
                 combined_attempt.problem = f"parse_error on table '{name}'"
                 return combined_items, [combined_attempt] + attempts_list, None
-                return None, attempt, None
 
             combined_items.append(table_trc_items[0])
             attempt = _Attempt("view", generation.text, None, generation.text, None,
@@ -1260,12 +1259,16 @@ class TwoAgentSystem:
         return combined_items, attempts_list, None
 
     def _compile_and_execute(self, question, primary_sql, trc_items, declared_tables_spec=None,
-                             skip_validation: set[str] | None = None):
+                             skip_validation: set[str] | None = None,
+                             sql_timeout_s: float = 30.0):
         views = []
         updated_sql = primary_sql
         real_cols = table_columns(question.db_path)
         trc_by_view: dict[str, str] = {}
         skip = skip_validation or set()
+        declared_table = None
+        if not trc_items:
+            return None, views, "no_views_created", None, updated_sql
         for item in trc_items:
             declared_table = item["declared_table"]
             clean_name = _make_view_name(declared_table)
@@ -1279,7 +1282,7 @@ class TwoAgentSystem:
                 try:
                     view_sql = self.compiler.compile(trc, clean_name)
                 except TRCCompilationError as exc:
-                    return None, views, f"compile_error for {declared_table}: {exc}", declared_table, declared_table, None
+                    return None, views, f"compile_error for {declared_table}: {exc}", declared_table, None
                 select_match = re.search(r"AS\s*\n?(.*)", view_sql, re.DOTALL)
                 select_part = select_match.group(1).strip() if select_match else view_sql
                 vd = ViewDefinition(name=clean_name, sql=select_part)
@@ -1297,7 +1300,7 @@ class TwoAgentSystem:
                     "The skeleton shows '...' ONLY AS A HINT for where to add\n"
                     "conditions.  '...' IS NOT VALID TRC SYNTAX!!!\n"
                     "DELETE THE '...' — output real TRC conditions instead!"
-                ), None
+                ), declared_table, None
             try:
                 tree = self.compiler._parse(trc_text)
             except TRCCompilationError as exc:
@@ -1632,7 +1635,7 @@ class TwoAgentSystem:
 
         connection = _connect_read_only(Path(question.db_path))
         try:
-            _install_deadline(connection, 30.0)
+            _install_deadline(connection, sql_timeout_s)
 
             # Phase A — create and test each view individually
             try:
@@ -1788,7 +1791,8 @@ class TwoAgentSystem:
                     exec_result, views, compile_error, failing_declared_table, updated_sql = self._compile_and_execute(
                         question, primary_output["sql"], trc_items,
                         declared_tables_spec=primary_output.get("declared_tables"),
-                        skip_validation=finished_tables)
+                        skip_validation=finished_tables,
+                        sql_timeout_s=budget.sql_timeout_s)
                     if compile_error:
                         # Find the attempt that corresponds to the failing table,
                         # not just the last one (which may be a different table).

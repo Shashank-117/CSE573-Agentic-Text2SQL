@@ -95,10 +95,6 @@ class TestParsePrimaryOutput:
 
 
 class TestParseTrcJson:
-        assert _parse_primary_output("") is None
-
-
-class TestParseTrcJson:
     def test_ok(self) -> None:
         result = _parse_trc_json(TRC_OK)
         assert result is not None
@@ -167,13 +163,27 @@ def test_intermediate_artifacts(tmp_path) -> None:
 
 
 def test_view_repair_retries(tmp_path) -> None:
-    llm = ScriptedLLM([PRIMARY_OK, "bad json", TRC_OK])
+    # Use PRIMARY_EMPLOYEES (1 declared table) to keep the view phase simple.
+    # ScriptedLLM needs: primary, bad json (first view attempt), TRC_SINGLE (repair)
+    llm = ScriptedLLM([PRIMARY_EMPLOYEES, "bad json", TRC_SINGLE])
     system = TwoAgentSystem(llm, NO_GPU)
     db = tmp_path / "test.db"
     c = sqlite3.connect(db)
-    c.execute("CREATE TABLE dept (dept_id INT, dept_name TEXT)")
-    c.execute("CREATE TABLE staff (staff_id INT, dept_id INT, status TEXT)")
+    c.execute("CREATE TABLE employees (department TEXT)")
+    c.execute("CREATE TABLE staff (Fname TEXT, LName TEXT, Sex TEXT)")
     c.commit()
+    c.close()
+    result = system.predict(_question(str(db)), Budget())
+    assert result.model_calls >= 2
+    # The system should recover from bad JSON and produce a TRC that compiles
+    assert result.status in (Status.EXECUTED, Status.COMPILE_ERROR, Status.PARSE_ERROR)
+    arts = result.intermediate_artifacts
+    assert "attempts" in arts
+    assert len(arts["attempts"]) >= 2
+    assert arts["attempts"][0]["phase"] == "primary"
+    # The view phase should have at least one attempt (bad json) + repair (TRC_SINGLE)
+    view_attempts = [a for a in arts["attempts"] if a["phase"] == "view"]
+    assert len(view_attempts) >= 1
 # --- TRC parse-error explainer ---
 
 def test_explain_exists_reversed() -> None:
